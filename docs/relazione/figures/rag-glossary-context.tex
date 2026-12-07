@@ -1,0 +1,47 @@
+% Ordinary passages and scoped glossary definitions meet in the answer context.
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={rounded corners=3pt, text width=5.2cm, minimum height=1.05cm,
+                  align=center, inner sep=5pt},
+      flow/.style={-{Stealth[length=2mm]}, accent, line width=0.8pt},
+      planned/.style={dashed},
+    ]
+    \node[box, cat infra, text width=5.8cm, minimum height=0.75cm] (question) at (7.6,0)
+      {\textbf{Customer question + filters}};
+    \node[box, cat data] (search) at (3.1,-1.65)
+      {\textbf{Document and FAQ retrieval}\\
+       {\footnotesize PostgreSQL + pgvector, text search}};
+    \node[box, cat data, planned] (lookup) at (12.1,-1.65)
+      {\textbf{Glossary lookup} {\footnotesize (planned)}\\
+       {\footnotesize term, product, edition, source}};
+    \node[box, cat data] (chunks) at (3.1,-3.35)
+      {\textbf{Relevant chunks}\\
+       {\footnotesize clauses, exclusions, limits, citations}};
+    \node[box, cat data, planned] (definitions) at (12.1,-3.35)
+      {\textbf{Relevant definitions}\\
+       {\footnotesize with original source references}};
+    \node[box, cat infra, text width=8.2cm] (context) at (7.6,-5.1)
+      {\textbf{Answer context}\\
+       {\footnotesize question + contractual passages + separate definitions}};
+    \node[box, cat model, planned, text width=6.4cm, minimum height=0.85cm] (llm) at (7.6,-6.65)
+      {\textbf{LLM synthesis} {\footnotesize (configurable)}\\
+       {\footnotesize answer grounded in the cited passages}};
+
+    \draw[flow] (question.south) -- ++(0,-0.25) -| (search.north);
+    \draw[flow, planned] (question.south) -- ++(0,-0.25) -| (lookup.north);
+    \draw[flow] (search) -- (chunks);
+    \draw[flow, planned] (lookup) -- (definitions);
+    \draw[flow, planned] (chunks.east) -- ++(0.6,0) |- (lookup.west);
+    \node[font=\scriptsize, text=accent, align=center] at (7.7,-1.2)
+      {terms in the\\passages};
+    \draw[flow] (chunks.south) -- ++(0,-0.3) -| ([xshift=-2cm]context.north);
+    \draw[flow, planned] (definitions.south) -- ++(0,-0.3) -| ([xshift=2cm]context.north);
+    \draw[flow, planned] (context) -- (llm);
+  \end{tikzpicture}
+  \caption{Passages and definitions in the answer context. Solid lines show the existing passage
+    retrieval; dashed lines show the planned glossary path and configurable LLM synthesis,
+    which is disabled in the current extractive baseline.}
+  \label{fig:rag-glossary-context}
+\end{figure}

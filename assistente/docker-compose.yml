@@ -22,7 +22,7 @@ services:
     ports:
       - "${PORTA:-8002}:8002"
     environment:
-      ASSISTENTE_API_URL: http://finta-api:8001
+      ASSISTENTE_API_URL: ${ASSISTENTE_API_URL:-http://finta-api:8001}
       ASSISTENTE_PORTA: "8002"
       ASSISTENTE_DATABASE: postgresql://assistente:${DATABASE_PASSWORD:-assistente}@database:5432/assistente
       # Facoltativi, nel file .env: la password della pagina /a, «Accedi con Google» (il client

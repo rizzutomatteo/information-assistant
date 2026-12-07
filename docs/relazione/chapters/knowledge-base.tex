@@ -7,7 +7,10 @@ which questions can be answered, how precisely, and with which source. The prepa
 offline, before the assistant is started, and follows the order of this chapter: the documents
 are selected (Section~\ref{sec:knowledge-base}), made synthetic (Section~\ref{sec:synthetic-data}),
 converted from \ac{pdf} into structured text (Section~\ref{sec:parsing}), cleaned of what is not
-text (Section~\ref{sec:non-text}) and anonymized (Section~\ref{sec:anonymization}).
+text (Section~\ref{sec:non-text}) and anonymized (Section~\ref{sec:anonymization}). The text is then
+prepared for retrieval (Section~\ref{sec:retrieval-cleaning}), divided into passages
+(Section~\ref{sec:chunking}) and indexed (Section~\ref{sec:indexing}). A separate glossary is
+planned to supply definitions alongside the retrieved passages (Section~\ref{sec:glossary-context}).
 
 \section{Sources and Types of Data}
 \label{sec:knowledge-base}\index{FAQ}\index{forms}\index{DIP}\index{CGA}\index{support pages}
@@ -47,7 +50,7 @@ the segregated funds and the list of the insurers designated by the road victims
     Key information documents & 3 & Risks, costs and scenarios of investment options \\
     Other & 2 & Report on the segregated funds, list of designated insurers \\
     \midrule
-    FAQ & 170 & Short questions and answers, in five categories \\
+    FAQ & 171 & Entries representing 170 distinct questions, in five categories \\
     \bottomrule
   \end{tabularx}
   \caption{The public documents of the knowledge base.}
@@ -55,12 +58,13 @@ the segregated funds and the list of the insurers designated by the road victims
 \end{table}
 
 The second public source is a list of frequently asked questions, collected in a structured
-file: 170 questions, each with its answer, the address of its page and one or more of
-five categories. The categories reflect what customers ask most: vehicle insurance (68 questions)
+file: 171 entries representing 170 distinct questions, each with its answer, the address of its
+page and one or more of five categories. The categories reflect what customers ask most: vehicle insurance (68 questions)
 and the management of a policy (60) come first, followed by claims (30), life, investment and
 pension products (24) and home, family, pets and travel (18). The FAQs are written in the words
 customers use, which makes them valuable for the search even when the same information is also
-somewhere in a contract.
+somewhere in a contract. Two entries share the same question: both source records are kept, but
+the retrieval groups identical questions so that they do not occupy several result positions.
 
 The third source is of a different nature: the data of an individual customer, such as their
 policies, limits, deductibles, claims and instalments. It never enters the knowledge base. It is
@@ -209,81 +213,136 @@ check found nothing, and a comparison of headings, tables and page markers confi
 structure of every document is unchanged. Because the dictionary and the log contain the real
 names, they are kept in a private folder of the team and never in the public repository.
 
-% ---------------------------------------------------------------------------------------------
-% SOSPESO: deduplicazione, chunking e aggiornamento non sono ancora stati fatti.
-% Il testo resta qui sotto, escluso dal documento, per quando ci arriveremo.
-% ---------------------------------------------------------------------------------------------
-\iffalse
-\section{Deduplication}
-\label{sec:deduplication}\index{duplicates}
+\section{Preparing Text for Retrieval}
+\label{sec:retrieval-cleaning}\index{glossary}\index{table of contents}
 
-Some documents are relevant to more than one area of the knowledge base: the form to claim a
-benefit from a life policy, for instance, concerns both life and savings and pension, and the
-privacy notices apply to every life product. When the collection was assembled area by area, such a
-document ended up in each of the areas it belongs to. Indexing every copy would be harmful: the
-search would return the same passage several times for one question, crowding out other useful
-passages, and it would give that document more weight than the others.
+The team removed the tables of contents from the documents and extracted the glossaries that
+appeared in 24 of them. A table of contents names an article without giving its content; retrieving
+it instead of the article would provide little evidence for an answer. Repeating the same
+definitions in many contracts can also crowd the results with similar passages. These changes
+are intended to reduce that repetition; their effect on retrieval quality still has to be measured.
 
-The documents were therefore compared by their content, byte by byte, regardless of their file
-names. 19 groups of identical documents were found; one copy of each group was kept and the other
-23 were removed, which brought the collection from 161 to 138 documents. Among the copies, the one
-kept is the one whose name says what the document is: a form called only \textit{allegato 3}, for
-example, was also present as \textit{modulo unico precontrattuale}, and the second name was kept.
-The areas are not lost: each document keeps the list of all the areas it belongs to, and this list
-will become part of its metadata, so that a form kept under life and savings is still found when a
-question concerns pension. The same check also revealed one file with a wrong title, identical to
-another form, which was removed.
-
-Documents that are similar but not identical, such as the \acp{dip} of car and motorcycle
-insurance, were all kept. They share many sentences, but they describe different products, and
-merging them would give wrong answers on the details that differ.
+The definitions are preserved for a separate glossary collection, with the term, product,
+edition and original source. Removing them from the ordinary chunks does not mean discarding
+them. The original page markers are also retained, so that a passage can still be traced to its
+page after the text is cleaned. The cleaned corpus and the separate glossary still have to be
+integrated into the indexed baseline; the earlier chunk counts do not describe this new version.
 
 \section{Chunking and Metadata}
-\label{sec:chunking}\index{chunking}\index{metadata}\index{edition of the conditions}\index{Docling}\index{OpenSearch}\index{hybrid search}
+\label{sec:chunking}\index{chunking}\index{metadata}\index{edition of the conditions}
 
-Chunking is the next step of the work; this section describes how it is planned. A chunk is the
-passage that the search returns and the assistant cites. It must be small enough to be precise and
-large enough to make sense on its own; the right size depends on how each type of document is
-written, so the documents will not be cut at a fixed length but along their own structure
-(Table~\ref{tab:document-types}). The articles of the \ac{cga} are the natural unit: an article
-regulates one matter and is what a customer is referred to. The \acp{dip} and the pension documents
-will be divided by section, the forms kept whole or divided by section, and a FAQ will be one chunk
-made of the question together with its answer, because the question is written in the same words a
-customer would use. The planned tool is the chunker of Docling~\cite{docling2026catalog}, which can
-follow this structure from the Markdown headings produced by Mistral \ac{ocr} and divide a section
-only when it exceeds the length that the embedding model handles well, at the boundary between
-paragraphs and using the same tokenizer as the model. Each chunk will start with the titles of the
-sections it belongs to, so that a passage such as \enquote{the deductible is 10\%} still says which
-guarantee it refers to.
+The current baseline uses a deterministic Python parser and chunker written for the project's
+Markdown files. A chunk is a passage returned by retrieval and cited as evidence. Its boundaries
+follow the structure of the source rather than a fixed number of characters. The parser recognises
+headings, articles, paragraphs, lists, tables and the page markers produced during conversion.
+Where the conversion gives several headings the same level, rules for the document type recover
+the contract section or the topic and guarantee of a product summary.
 
-Each chunk will carry metadata that serve two purposes: filtering the search and citing the source.
-They are the type of document, the product, the areas where it is published (already recorded
-during the deduplication), the edition of the conditions and the dates in which it is valid, the
-section and article, the page, taken from the page markers, and the source file; a FAQ also keeps
-the address of its page. With them the assistant can cite a passage as \enquote{CGA Auto
-ed.~03/2024, art.~12, p.~18}, and the citation opens the original document, which is kept on the
-server.
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand\arraystretch{1.2}
+  \begin{tabularx}{\textwidth}{@{}L{3.5cm}Y@{}}
+    \toprule
+    \textbf{Content} & \textbf{Chunking rule in the baseline} \\
+    \midrule
+    \acs{cga} and contract rules & Articles and sections, retaining the enclosing contract section.
+      Long articles keep a complete parent and are divided into smaller passages. \\
+    \acs{dip} and additional \acs{dip} & Topic and guarantee: cover, exclusions and limits remain
+      distinguishable even when the Markdown headings have a flat hierarchy. \\
+    Forms and requests & Short units stay together; longer ones follow headings and paragraphs.
+      An introduction ending with a colon stays with the following list. \\
+    Pension, key information, privacy and promotions & Thematic headings and sections, with
+      additional recognition of numbered points in privacy and promotion documents. \\
+    Tables & Groups of complete rows, repeating the column headers and recognised associated notes. \\
+    FAQ & A complete question and answer form one passage, with two searchable representations. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{How the implemented chunker treats the different types of content.}
+  \label{tab:chunking-rules}
+\end{table}
 
-The edition deserves a word of its own. Insurance conditions change over time, but a policy remains
-bound to the edition that was signed. All editions will therefore stay in the index: when a logged-in
-customer asks about their policy, the search is restricted to the edition of that policy, while a
-general question about a product reads the edition currently on sale. Issued policies, which are
-personal, never enter this shared index.
+The ordinary document budget is 1{,}024 tokens, including the context prepended to the passage.
+Tokens are counted with the Qwen3-Embedding tokenizer at a fixed revision. A unit that exceeds
+the budget is split first between paragraphs, then between sentences and, only if necessary,
+between words. A table row that cannot be split may exceed the ordinary budget, up to 3{,}072
+tokens; the exception is reported explicitly, and a larger row stops preparation with an error.
+FAQ entries stay whole rather than being cut at the document budget. Embedding requests disable
+silent truncation, so an input beyond the model context produces an error.
 
-The chunks will be indexed in OpenSearch both as vectors, computed with Qwen3-Embedding, and as
-text for a \ac{bm25} keyword search, and the two searches combined. The vector search finds passages
-that say the same thing in other words; the keyword search finds exact terms, such as the name of a
-guarantee or the number of a form, that a vector may blur.
+Each document passage starts with context such as the document title, detected product, edition
+and section path. The stored metadata retain the source, type, area, section, article when
+recognised, pages and line range. Page markers become metadata rather than embedding text:
+an article may span several pages without being cut at each page boundary. A parent record
+preserves the complete logical unit, but automatic expansion from a retrieved passage to its
+parent is not yet part of retrieval.
 
-\section{Keeping the Knowledge Base Up to Date}
-\label{sec:updates}\index{ingestion}
+For a FAQ, one embedding represents the question and another the question with its answer,
+including the product context when available. Both point to the same complete FAQ passage.
+This supports question-to-question matching while keeping details found only in the answer
+searchable. The two representations contribute their best semantic rank rather than adding
+two independent semantic votes to the final result.
 
-Documents change: a new edition of the conditions comes out, a form is replaced, a FAQ is added.
-Once the first index is built, a scheduled script will look for new or updated documents and pass
-them through the same steps as the first collection: conversion, correction, anonymization,
-deduplication and chunking. The new chunks will be written into a new index, which is evaluated on
-a fixed set of test questions before it replaces the one in use; the switch is a change of alias,
-so going back to the previous index takes an instant. The FAQ entries that come from the operators'
-corrections, once approved by the team (Section~\ref{sec:corrections}), will enter the knowledge
-base in the same way.
-\fi
+Product and edition are initially detected in document headers and can be corrected through
+explicit metadata overrides. A filename suffix such as \code{_2} is not treated as an edition.
+The automatic catalogue still requires systematic validation. Explicit product and edition
+filters are implemented, but binding a logged-in customer's policy to its contractual edition
+and selecting the edition currently on sale remain future integration work. Citations use the
+source page markers and the document and FAQ routes already provided by the website.
+
+\section{Indexing and Retrieval}
+\label{sec:indexing}\index{PostgreSQL}\index{pgvector}\index{hybrid search}
+
+The local baseline runs in Docker Compose. PostgreSQL with pgvector~\cite{pgvector2026}
+stores the passages, metadata and vectors and also provides Italian full-text search. Embeddings
+are computed locally with Qwen3-Embedding-0.6B, in the Q8\_0 version served by Ollama, and stored
+as normalised vectors of 1{,}024 dimensions. Vector retrieval is exact cosine-distance search
+under the supplied filters. No approximate vector index is currently used; its need will be
+assessed from measured latency and load.
+
+The lexical channel uses PostgreSQL's native \code{ts_rank_cd}, with length normalisation and a
+GIN index~\cite{postgresql2026textsearch}. This is not BM25. Hybrid retrieval collects up to
+40 candidates from each of three channels: FAQ questions, document and complete FAQ content,
+and full-text search. Reciprocal Rank Fusion combines the rankings, with constant 60, semantic
+weight 1 and an initial text weight of 0.25. By default it returns eight passages. These scores
+order candidates; they are not calibrated probabilities of correctness. The separate reranker
+in the target architecture is not yet integrated.
+
+Each build records source hashes, metadata, chunker configuration and tokenizer revision; indexing
+also records the embedding model identity. Cached embeddings avoid recalculating unchanged inputs.
+A new build is kept separate until passage and representation counts have been checked, then the
+active pointer changes in a transaction. A golden-set quality gate and scheduled updates remain
+future work. The current answer endpoint returns source extracts; LLM synthesis is configurable
+but disabled in the verified configuration.
+
+\section{Definitions Alongside Retrieved Passages}
+\label{sec:glossary-context}\index{glossary}
+
+The planned glossary collection, stored separately in the same PostgreSQL database, supplies
+a second part of the answer context
+(Figure~\ref{fig:rag-glossary-context}). Ordinary retrieval finds the clauses and FAQ passages
+that answer the question; glossary lookup finds definitions needed to interpret the question
+and those passages. Only relevant definitions are selected, with their product, edition and
+original source. Definitions from different contracts are not merged solely because their terms
+match: a term can have a scope specific to one product or edition.
+
+The model will receive the question, the retrieved passages and the selected definitions in
+separate fields. Definitions explain terms; the retrieved clauses remain the evidence for cover,
+exclusions, amounts and limits. This is separate from using approved aliases to reword a query:
+the glossary text itself becomes available to the answer model. The separate lookup and its
+connection to generation are planned and are not yet implemented in the baseline.
+
+\input{figures/rag-glossary-context}
+
+\section{Golden Set}
+\label{sec:golden-set}\index{golden set}
+
+The team prepared version 0.3 of a golden set with 163 cases: 98 for development and 65 reserved
+for test. Each records an intent, expected outcome, reference answer and source evidence;
+document references use quotations and provenance rather than chunk identifiers, so that
+chunking strategies can be compared. Cases cover answerable and unsupported questions, login
+requirements and operator routing, with six fictional customers for personal-data scenarios.
+A validator checks structure and source references; human review of the answers is still pending.
+Development cases will support calibration, while test cases remain reserved for evaluation.
+References affected by document cleaning or glossary extraction must be checked again. This
+section records the preparation of the set, not evaluation results.

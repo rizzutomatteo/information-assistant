@@ -30,14 +30,14 @@
     \gnode{fp}{data}{4.6}{-5.85}{fetch\_policy\_data}{MCP, read only}
     \gnode{rt}{data}{9.0}{-5.85}{retrieve}{search + rerank}
     \gnode{gr}{data}{4.6}{-7.4}{grade}{rerank threshold}
-    \gnode{rq}{model}{9.0}{-7.4}{rewrite\_query}{gpt-oss-20b, glossary}
+    \gnode{rq}{model}{9.0}{-7.4}{rewrite\_query}{gpt-oss-20b, approved aliases}
     \gnode{ge}{model}{4.6}{-8.95}{generate}{gpt-oss-120b}
     \gnode{ho}{infra, term}{12.9}{-8.95}{handoff}{Chatwoot + pause}
     \gnode{og}{sec}{4.6}{-10.5}{output\_guard}{validator + 20b}
     \gnode{fi}{infra}{4.6}{-12.05}{finalize}{sources, audit}
     \node[pill] (end) at (4.6,-13.3) {END};
     \badge{ig}{qwen} \badge{cl}{openai} \badge{rq}{openai}
-    \badge{rp}{mcp} \badge{fp}{mcp} \badge{rt}{opensearch}
+    \badge{rp}{mcp} \badge{fp}{mcp} \badge{rt}{postgresql}
     \badge{ge}{openai} \badge{og}{openai} \badge{ho}{chatwoot}
     \badge{fi}{postgresql}
 
@@ -96,6 +96,7 @@
       \node[anchor=west] at (11.25,-0.85) {technology used};
     \end{scope}
   \end{tikzpicture}
-  \caption{The graph of a conversation turn.}
+  \caption{Target graph of a conversation turn. The planned glossary contribution to generation
+    is detailed separately in Figure~\ref{fig:rag-glossary-context}.}
   \label{fig:graph}
 \end{figure}

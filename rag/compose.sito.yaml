@@ -1,0 +1,13 @@
+# Prima avviare il sito (progetto Compose «assistente»).
+# ASSISTENTE_API_URL=http://rag-api:8001 nel suo .env abilita questo backend.
+services:
+  api:
+    networks:
+      default: {}
+      sito:
+        aliases: [rag-api]
+
+networks:
+  sito:
+    external: true
+    name: assistente_default

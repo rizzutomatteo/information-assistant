@@ -54,14 +54,14 @@
     \node[grouptitle] at (4.85,-6.45) {Knowledge};
     \node[grouptitle] at (9.25,-6.45) {Customer data};
     \node[grouptitle] at (13.65,-6.45) {Memory};
-    \tool{data}{4.85}{-7.125}{\lgo{opensearch}}{OpenSearch}{BM25 + vectors, filters}
-    \tool{model}{4.85}{-8.075}{\lgo{qwen}}{Qwen3-Embedding-0.6B}{clause vectors}
-    \tool{model}{4.85}{-9.025}{\lgo{qwen}}{Qwen3-Reranker-0.6B}{reorders the top 40}
+    \tool{data}{4.85}{-7.125}{\lgo{postgresql}}{PostgreSQL}{pgvector + Italian text}
+    \tool{model}{4.85}{-8.075}{\lgo{qwen}}{Qwen3-Embedding}{0.6B: clause vectors}
+    \tool{model}{4.85}{-9.025}{\lgo{qwen}}{Qwen3-Reranker-0.6B}{planned: reranking}
     \tool{data}{9.25}{-7.125}{\lgo{mcp}}{MCP policy server}{after login, read only}
     \tool{infra}{9.25}{-8.075}{\ico{\faBuilding}}{Core insurance system}{existing company APIs}
     \tool{data}{13.65}{-7.125}{\lgo{postgresql}}{PostgreSQL}{checkpoints, audit}
     \tool{data}{13.65}{-8.075}{\lgo{valkey}}{Valkey}{cache, Chatwoot queues}
-    \hop{-9.6}{-10.1}{clauses + policy data}
+    \hop{-9.6}{-10.1}{clauses, definitions + policy data}
 
     \layer{-10.1}{-11.3}{6\enspace Generation}
     \tool{model}{4.85}{-10.7}{\lgo{openai}}{gpt-oss-120b}{117B MoE \textbullet\ Groq}
@@ -101,7 +101,8 @@
     \node[swatch, cat infra] at (11.4,-19.35) {};
     \node[anchor=west] at (11.75,-19.35) {infrastructure and channels};
   \end{tikzpicture}
-  \caption{The layers of the assistant, crossed by a question from top to bottom. Everything runs
-    on one free server, except the two gpt-oss models (Groq's free \acs{api}).}
+  \caption{Target architecture, from question to answer. Public-document retrieval is implemented;
+    glossary lookup and reranking remain planned. The intended deployment uses one free server,
+    plus Groq's free \acs{api} for the two gpt-oss models.}
   \label{fig:architecture}
 \end{figure}

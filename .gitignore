@@ -35,3 +35,5 @@ Thumbs.db
 /preprocessing/vecchi/.venv*/
 __pycache__/
 *.py[cod]
+/rag/dati/
+/rag/.env

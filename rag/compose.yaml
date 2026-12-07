@@ -1,0 +1,97 @@
+name: velaria-rag
+
+x-runtime: &runtime
+  build: .
+  image: velaria-rag:0.1
+  environment: &environment
+    RAG_DATABASE: ${RAG_DATABASE:-postgresql://rag:rag@database:5432/rag}
+    RAG_DOCUMENTS: /data/fonti
+    RAG_OUTPUT: /output
+    RAG_OVERRIDES: /app/config/fonti.json
+    RAG_OLLAMA_URL: http://modelli:11434
+    RAG_EMBEDDING_MODEL: qwen3-embedding:0.6b
+    RAG_LLM_URL: ${RAG_LLM_URL:-https://api.groq.com/openai/v1}
+    RAG_LLM_MODEL: ${RAG_LLM_MODEL:-openai/gpt-oss-120b}
+    RAG_LLM_KEY: ${RAG_LLM_KEY:-}
+    RAG_MIN_SIMILARITY: ${RAG_MIN_SIMILARITY:-0.5}
+    RAG_TEXT_WEIGHT: ${RAG_TEXT_WEIGHT:-0.25}
+    RAG_BATCH_SIZE: ${RAG_BATCH_SIZE:-4}
+  volumes:
+    - ../assistente/documenti:/data/fonti:ro
+    - ./config:/app/config:ro
+    - cache:/cache
+    - risultati:/output
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  database:
+    image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+
+  modelli:
+    image: ollama/ollama:0.13.5
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_CONTEXT_LENGTH: "4096"
+      OLLAMA_KEEP_ALIVE: "5m"
+    volumes:
+      - modelli:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1400m
+
+  api:
+    <<: *runtime
+    ports:
+      - "127.0.0.1:${RAG_PORT:-8001}:8001"
+    depends_on:
+      database:
+        condition: service_healthy
+      modelli:
+        condition: service_healthy
+    mem_limit: 256m
+
+  ingestion:
+    <<: *runtime
+    profiles: [tools]
+    command: ["velaria-rag", "prepara"]
+    depends_on:
+      database:
+        condition: service_healthy
+      modelli:
+        condition: service_healthy
+    mem_limit: 384m
+
+  indicizzazione:
+    <<: *runtime
+    profiles: [tools]
+    command: ["velaria-rag", "indicizza"]
+    depends_on:
+      database:
+        condition: service_healthy
+      modelli:
+        condition: service_healthy
+    mem_limit: 384m
+
+volumes:
+  database:
+  modelli:
+  cache:
+  risultati:

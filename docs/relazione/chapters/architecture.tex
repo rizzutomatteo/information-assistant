@@ -10,6 +10,11 @@ output guardrail, up to the answer or an operator. Login is optional: a guest ge
 from the public documents, a customer also gets answers on their own policy. Everything is free:
 one server, plus Groq's free \acs{api} for the two large models (Figure~\ref{fig:overview-strip}).
 
+This chapter describes the target architecture. The implemented public-knowledge baseline is
+documented in Sections~\ref{sec:chunking} and~\ref{sec:indexing}; it currently provides retrieval
+and extractive answers. The planned glossary contribution to the answer context is shown
+separately in Figure~\ref{fig:rag-glossary-context}.
+
 \input{figures/overview-strip}
 
 \section{Components}
@@ -62,12 +67,15 @@ one discussed in the previous turn. If none of these applies, it asks the custom
 a minimum threshold are dropped, the others are kept, and those above a higher threshold are
 considered strong. The confidence shown with the answer follows from them: it is high when at least
 one clause is strong and medium when at least two are kept. Otherwise the context is too weak to
-answer. The thresholds are calibrated on the golden set of test questions.
+answer. These thresholds will be calibrated on the reviewed development portion of the golden
+set (Section~\ref{sec:golden-set}); its test portion is reserved for evaluation.
 
-\paragraph{How many attempts?} When the context is too weak, the question is reworded with
-insurance synonyms, such as \textit{furto} and \textit{sottrazione} (theft), \textit{franchigia} and
-\textit{scoperto} (deductible), \textit{sinistro} and \textit{evento} (claim), and searched again, at
-most twice. When a draft fails the output check, it is regenerated once. If the problem persists,
+\paragraph{How many attempts?} In the target flow, when the context is too weak, the question is
+reworded using approved aliases, such as \textit{scatola nera} and \textit{dispositivo telematico}
+(telematics device), and searched again, at most twice. Distinct concepts such as
+\textit{franchigia} and \textit{scoperto} must not be treated as synonyms. Supplying their
+definitions to the answer model is a separate step (Section~\ref{sec:glossary-context}).
+When a draft fails the output check, it is regenerated once. If the problem persists,
 the conversation goes to an operator.
 
 \needspace{7cm}

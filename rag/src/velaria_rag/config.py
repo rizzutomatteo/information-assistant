@@ -1,0 +1,42 @@
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Settings:
+    documents: Path = Path("../assistente/documenti")
+    output: Path = Path("dati")
+    overrides: Path = Path("config/fonti.json")
+    database: str = "postgresql://rag:rag@localhost:5433/rag"
+    ollama_url: str = "http://localhost:11434"
+    embedding_model: str = "qwen3-embedding:0.6b"
+    dimensions: int = 1024
+    tokenizer_model: str = "Qwen/Qwen3-Embedding-0.6B"
+    tokenizer_revision: str = "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+    max_tokens: int = 1024
+    batch_size: int = 4
+    candidates: int = 40
+    top_k: int = 8
+    min_similarity: float = 0.5
+    text_weight: float = 0.25
+    llm_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_key: str = ""
+
+    @classmethod
+    def from_env(cls):
+        defaults = cls()
+        values = {}
+        for name in cls.__dataclass_fields__:
+            value = os.environ.get(f"RAG_{name.upper()}")
+            if value is None:
+                continue
+            original = getattr(defaults, name)
+            values[name] = type(original)(value)
+        result = cls(**values)
+        if result.dimensions != 1024:
+            raise ValueError("Questa baseline richiede embedding a 1024 dimensioni")
+        if result.max_tokens < 128 or result.batch_size < 1:
+            raise ValueError("Servono max_tokens >= 128 e batch_size >= 1")
+        return result
