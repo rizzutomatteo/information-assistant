@@ -1,0 +1,7 @@
+{
+  "indirizzo.del.cliente.finto@gmail.com": {
+    "codice": "CLI-000003",
+    "nome": "Mario Rossi",
+    "sinistri": ["SIN-000001"]
+  }
+}
