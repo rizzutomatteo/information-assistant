@@ -37,3 +37,10 @@ __pycache__/
 *.py[cod]
 /rag/dati/
 /rag/.env
+
+# Segreti della componente posta e calendario (devono restare fuori dal repo)
+google.txt
+token_google.json
+clienti_demo.json
+gestite.json
+client_secret*.json
