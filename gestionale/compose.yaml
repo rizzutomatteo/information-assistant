@@ -1,0 +1,57 @@
+name: velaria-gestionale
+
+x-runtime: &runtime
+  image: velaria-gestionale:0.2
+  build:
+    context: .
+    target: runtime
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+  mem_limit: 192m
+
+x-environment: &environment
+  GESTIONALE_DATABASE: ${GESTIONALE_DATABASE:?Generare gestionale/.env}
+  GESTIONALE_JWT_SECRET: ${GESTIONALE_JWT_SECRET:?Generare gestionale/.env}
+  GESTIONALE_JWT_ISSUER: ${GESTIONALE_JWT_ISSUER:-gestionale-demo}
+  GESTIONALE_JWT_AUDIENCE: ${GESTIONALE_JWT_AUDIENCE:-gestionale-api}
+  GESTIONALE_DEMO_AUTH: ${GESTIONALE_DEMO_AUTH:-false}
+
+services:
+  api:
+    <<: *runtime
+    environment: *environment
+    ports:
+      - "127.0.0.1:${GESTIONALE_PORT:-8004}:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/salute', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tools:
+    <<: *runtime
+    profiles: [tools]
+    environment:
+      <<: *environment
+      GESTIONALE_OWNER_DATABASE: ${GESTIONALE_OWNER_DATABASE:?Generare gestionale/.env}
+      GESTIONALE_ADMIN_DATABASE: ${GESTIONALE_ADMIN_DATABASE:-}
+    volumes:
+      - ../evaluation/golden_set:/seed:ro
+    command: ["velaria-gestionale", "status"]
+
+  test:
+    <<: *runtime
+    image: velaria-gestionale-test:0.2
+    build:
+      context: .
+      target: test
+    profiles: [test]
+    environment:
+      GESTIONALE_TEST_ADMIN_DATABASE: ${GESTIONALE_TEST_ADMIN_DATABASE:-}
+      GESTIONALE_TEST_SEED: /seed/clienti_fittizi.json
+    volumes:
+      - ../evaluation/golden_set:/seed:ro
+    mem_limit: 256m

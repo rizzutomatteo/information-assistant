@@ -120,8 +120,9 @@ La sintesi viene inviata dopo aver validato JSON, appartenenza delle citazioni e
 presenti nelle fonti citate. Questi controlli non verificano da soli ogni affermazione. La
 soglia di similarità 0,5 è iniziale, da calibrare; la confidenza rimane bassa. Senza LLM gli
 estratti restano in italiano anche nel canale inglese. La sintesi breve per voce richiede un
-LLM configurato. Questa baseline non implementa ancora reranking Qwen, grafo completo,
-guardrail semantici, memoria conversazionale, handover operativo e server polizze autenticato.
+LLM configurato. Restano da implementare grafo completo, guardrail semantici, memoria
+conversazionale e handover operativo. Il [gestionale autonomo](../gestionale/README.md) espone
+le API cliente/operatore; il loro collegamento alla chat e al login del sito è da implementare.
 
 ## Collegare sito e voce
 
@@ -161,6 +162,25 @@ docker compose -f rag/compose.yaml run --rm ingestion velaria-rag valuta /app/co
 I test SQL creano ed eliminano database temporanei dedicati. Le sei domande sono uno smoke
 test di retrieval a livello di fonte, non un golden set sufficiente a calibrare confidenza
 o accettare il sistema finale. Si confrontano testuale, vettoriale e ibrido.
+
+## Benchmark sul golden set
+
+Il comando `valuta-golden` confronta le tre modalità sui casi pubblici del golden set, controllando
+anche le citazioni nei chunk. Lo split predefinito è `sviluppo` (58 casi con risposta e 10 senza
+fonte). Non chiama il generatore. La guida completa descrive criteri, filtri diagnostici,
+metriche, artefatti e giudizio opzionale dei contesti con Ragas:
+[`evaluation/retrieval/README.md`](../evaluation/retrieval/README.md).
+
+Dal 9 dicembre `rivaluta-golden` ricalcola le metriche su hit già salvati, riconoscendo le
+intestazioni effettivamente citate nel contesto e verificate nella fonte. `confronta-ranking`
+confronta pesi RRF e dimensioni del pool senza cambiare i default. Risultati e decisioni sono
+nel [riepilogo della valutazione](../evaluation/retrieval/README.md#risultati).
+
+```bash
+docker compose -f rag/compose.yaml build valutazione
+docker compose -f rag/compose.yaml run --rm --no-deps valutazione
+docker compose -f rag/compose.yaml cp api:/output/evaluation ./evaluation/runs
+```
 
 Riferimenti: [pgvector](https://github.com/pgvector/pgvector),
 [Qwen3](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B),

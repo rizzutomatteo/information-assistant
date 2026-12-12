@@ -1,0 +1,304 @@
+"""Accesso al solo schema gestionale; le letture contrattuali filtrano sempre il cliente."""
+
+import hashlib
+import re
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .models import (
+    ClaimsResponse,
+    CustomersResponse,
+    DetailResponse,
+    InstalmentsResponse,
+    PoliciesResponse,
+)
+from .projections import coverage_public, extras_public, payment_public, summary
+
+SCHEMA = Path(__file__).with_name("schema.sql")
+MIGRATIONS = ((1, SCHEMA), (2, SCHEMA.parent / "migrations/002_operatori.sql"))
+CLAIM_COLUMNS = (
+    "s.numero,s.data_evento,s.aperto_il,s.garanzia,s.stato,s.descrizione,s.referente,"
+    "s.telefono_referente,s.motivo,s.importo_liquidato_euro,s.liquidato_il"
+)
+
+
+class NotFound(Exception):
+    pass
+
+
+class NotReady(Exception):
+    pass
+
+
+class CustomerNotFound(NotFound):
+    pass
+
+
+class OperatorDisabled(Exception):
+    pass
+
+
+class Database:
+    def __init__(self, dsn):
+        self.dsn = dsn
+
+    def connect(self):
+        return psycopg.connect(self.dsn, connect_timeout=5, row_factory=dict_row)
+
+    @contextmanager
+    def read(self):
+        with self.connect() as connection:
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            yield connection
+
+    def migrate(self):
+        applied = []
+        with self.connect() as connection:
+            connection.execute("SELECT pg_advisory_xact_lock(726493011)")
+            installed = connection.execute(
+                "SELECT to_regclass('gestionale.versione_schema') AS table_name"
+            ).fetchone()["table_name"]
+            previous = (
+                {
+                    row["versione"]: row["checksum"]
+                    for row in connection.execute(
+                        "SELECT versione,checksum FROM gestionale.versione_schema"
+                    ).fetchall()
+                }
+                if installed
+                else {}
+            )
+            if set(previous) - {version for version, _ in MIGRATIONS}:
+                raise ValueError(
+                    "Il database usa una versione dello schema più recente del servizio"
+                )
+            for version, path in MIGRATIONS:
+                schema = path.read_text(encoding="utf-8")
+                checksum = hashlib.sha256(schema.encode()).hexdigest()
+                if version in previous and previous[version] != checksum:
+                    raise ValueError(
+                        f"Schema {version} già installato con checksum diverso: "
+                        "serve una migrazione"
+                    )
+                if version not in previous:
+                    connection.execute(schema)
+                    connection.execute(
+                        "INSERT INTO gestionale.versione_schema VALUES(%s,%s)",
+                        (version, checksum),
+                    )
+                applied.append({"versione": version, "checksum": checksum})
+        return {"versione": applied[-1]["versione"], "migrazioni": applied}
+
+    @staticmethod
+    def metadata(connection):
+        row = connection.execute(
+            "SELECT data_riferimento,sha256 AS versione_dati FROM gestionale.dataset"
+        ).fetchone()
+        if not row:
+            raise NotReady("Dataset non caricato")
+        return row
+
+    def status(self):
+        with self.read() as connection:
+            meta = self.metadata(connection)
+            counts = {
+                table: connection.execute(
+                    f"SELECT count(*) AS n FROM gestionale.{table}"
+                ).fetchone()["n"]
+                for table in ("clienti", "polizze", "garanzie", "rate", "sinistri")
+            }
+        return {"meta": meta, "conteggi": counts}
+
+    def customer_for_identity(self, issuer, subject):
+        with self.read() as connection:
+            row = connection.execute(
+                "SELECT cliente_id FROM gestionale.identita WHERE issuer=%s AND subject=%s",
+                (issuer, subject),
+            ).fetchone()
+        return row["cliente_id"] if row else None
+
+    def operator_for_identity(self, issuer, subject):
+        with self.read() as connection:
+            return connection.execute(
+                "SELECT issuer,subject,nome FROM gestionale.operatori "
+                "WHERE issuer=%s AND subject=%s AND attivo",
+                (issuer, subject),
+            ).fetchone()
+
+    def add_operator(self, issuer, subject, name):
+        if not re.fullmatch(r"op-[A-Za-z0-9._-]{1,60}", subject):
+            raise ValueError(
+                "Identificativo operatore non valido: usare op- seguito da lettere o numeri"
+            )
+        if not 1 <= len(name.strip()) <= 120:
+            raise ValueError("Nome operatore obbligatorio, massimo 120 caratteri")
+        with self.connect() as connection:
+            connection.execute(
+                "INSERT INTO gestionale.operatori(issuer,subject,nome) VALUES(%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (issuer, subject, name.strip()),
+            )
+            return connection.execute(
+                "SELECT issuer,subject,nome,attivo FROM gestionale.operatori "
+                "WHERE issuer=%s AND subject=%s",
+                (issuer, subject),
+            ).fetchone()
+
+    def set_operator_active(self, issuer, subject, active):
+        with self.connect() as connection:
+            row = connection.execute(
+                "UPDATE gestionale.operatori SET attivo=%s WHERE issuer=%s AND subject=%s "
+                "RETURNING issuer,subject,nome,attivo",
+                (active, issuer, subject),
+            ).fetchone()
+            if not row:
+                raise ValueError("Operatore non presente")
+            return row
+
+    def operators(self, issuer):
+        with self.read() as connection:
+            return connection.execute(
+                "SELECT issuer,subject,nome,attivo FROM gestionale.operatori "
+                "WHERE issuer=%s ORDER BY subject",
+                (issuer,),
+            ).fetchall()
+
+    def customers(self, query="", *, limit=20, offset=0):
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValueError("Paginazione non valida")
+        query = query.strip()
+        pattern = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        predicate = (
+            "(%s='' OR c.id ILIKE %s ESCAPE '!' "
+            "OR concat_ws(' ',c.nome,c.cognome) ILIKE %s ESCAPE '!' "
+            "OR EXISTS(SELECT 1 FROM gestionale.polizze p WHERE p.cliente_id=c.id "
+            "AND p.numero ILIKE %s ESCAPE '!'))"
+        )
+        parameters = (query, pattern, pattern, pattern)
+        with self.read() as connection:
+            total = connection.execute(
+                f"SELECT count(*) AS n FROM gestionale.clienti c WHERE {predicate}",
+                parameters,
+            ).fetchone()["n"]
+            rows = connection.execute(
+                "SELECT c.id,c.nome,c.cognome,(SELECT count(*) FROM gestionale.polizze p "
+                "WHERE p.cliente_id=c.id) AS numero_polizze FROM gestionale.clienti c "
+                f"WHERE {predicate} ORDER BY c.id LIMIT %s OFFSET %s",
+                (*parameters, limit, offset),
+            ).fetchall()
+            return CustomersResponse(
+                meta=self.metadata(connection),
+                clienti=rows,
+                totale=total,
+                limite=limit,
+                offset=offset,
+            )
+
+    def record_operator_access(self, actor, action, *, customer=None, number=None, status=200):
+        with self.connect() as connection:
+            result = connection.execute(
+                "INSERT INTO gestionale.audit_operatori "
+                "(id,issuer,subject,operazione,cliente_id,polizza_numero,esito_http) "
+                "SELECT %s,issuer,subject,%s,%s,%s,%s FROM gestionale.operatori "
+                "WHERE issuer=%s AND subject=%s AND attivo",
+                (uuid4(), action, customer, number, status, actor["issuer"], actor["subject"]),
+            )
+            if result.rowcount != 1:
+                raise OperatorDisabled()
+
+    def operator_audit(self, issuer, *, limit=20):
+        if not 1 <= limit <= 100:
+            raise ValueError("Limite audit ammesso: 1–100")
+        with self.read() as connection:
+            return connection.execute(
+                "SELECT id,registrato_il,subject,operazione,cliente_id,polizza_numero,esito_http "
+                "FROM gestionale.audit_operatori WHERE issuer=%s "
+                "ORDER BY registrato_il DESC,id LIMIT %s",
+                (issuer, limit),
+            ).fetchall()
+
+    @staticmethod
+    def owned_policy(connection, customer, number):
+        row = connection.execute(
+            "SELECT * FROM gestionale.polizze WHERE cliente_id=%s AND numero=%s",
+            (customer, number),
+        ).fetchone()
+        if not row:
+            raise NotFound()
+        return row
+
+    def policies(self, customer):
+        with self.read() as connection:
+            if not connection.execute(
+                "SELECT 1 FROM gestionale.clienti WHERE id=%s",
+                (customer,),
+            ).fetchone():
+                raise CustomerNotFound()
+            rows = connection.execute(
+                "SELECT * FROM gestionale.polizze WHERE cliente_id=%s ORDER BY numero",
+                (customer,),
+            ).fetchall()
+            return PoliciesResponse(
+                meta=self.metadata(connection), polizze=[summary(r) for r in rows]
+            )
+
+    def policy(self, customer, number):
+        with self.read() as connection:
+            row = self.owned_policy(connection, customer, number)
+            coverages = connection.execute(
+                "SELECT nome,parametri FROM gestionale.garanzie "
+                "WHERE polizza_numero=%s ORDER BY posizione",
+                (number,),
+            ).fetchall()
+            documents = [
+                r["source_id"]
+                for r in connection.execute(
+                    "SELECT source_id FROM gestionale.fonti_polizza "
+                    "WHERE polizza_numero=%s ORDER BY source_id",
+                    (number,),
+                ).fetchall()
+            ]
+            return DetailResponse(
+                meta=self.metadata(connection),
+                polizza={
+                    **summary(row),
+                    "premio_annuo_euro": row["premio_annuo_euro"],
+                    "frazionamento": row["frazionamento"],
+                    "garanzie": [coverage_public(r) for r in coverages],
+                    "pagamento": payment_public(row["pagamento"]),
+                    "dettagli": extras_public(row["dettagli"]),
+                    "riferimenti_documentali": {
+                        "stato": "associati" if documents else "da_associare",
+                        "source_ids": documents,
+                    },
+                },
+            )
+
+    def instalments(self, customer, number):
+        with self.read() as connection:
+            self.owned_policy(connection, customer, number)
+            rows = connection.execute(
+                "SELECT scadenza,importo_euro,stato FROM gestionale.rate "
+                "WHERE polizza_numero=%s ORDER BY posizione",
+                (number,),
+            ).fetchall()
+            return InstalmentsResponse(
+                meta=self.metadata(connection), numero_polizza=number, rate=rows
+            )
+
+    def claims(self, customer, number, *, open_only=False):
+        with self.read() as connection:
+            self.owned_policy(connection, customer, number)
+            rows = connection.execute(
+                f"SELECT {CLAIM_COLUMNS} FROM gestionale.sinistri s "
+                "WHERE s.polizza_numero=%s AND (NOT %s OR s.stato NOT IN "
+                "('liquidato','respinto','chiuso')) ORDER BY s.aperto_il,s.numero",
+                (number, open_only),
+            ).fetchall()
+            return ClaimsResponse(
+                meta=self.metadata(connection), numero_polizza=number, sinistri=rows
+            )

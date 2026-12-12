@@ -1,0 +1,1696 @@
+{
+  "campaign": "retrieval-followup-2026-12-09",
+  "retrieval_defaults_changed": false,
+  "chunking_changed": false,
+  "golden_changed": false,
+  "rescores": [
+    {
+      "build_id": "0938adc9efeddb43522e5703715b43383207f67326f2a806e787df16e32630a6",
+      "version": "golden-retrieval-v2",
+      "source_matching_version": "golden-retrieval-v1",
+      "source_report_sha256": "03e498d4d1f4c53799b3fdd0c3cfd66415b19e1a4346f1ac22ae63c258dd2beb",
+      "source_results_sha256": "06660e8f053746a0f4d7962eca669c13fae9bdd3b0eafbdaa0c715f30d860dd9",
+      "golden_sha256": "763b96fffa735c04fcbbb88c6bae868412dd0fd34f9dd6bf6a088ca27905c301",
+      "split": "sviluppo",
+      "filters": "none",
+      "queries_completed": 204,
+      "summary": {
+        "text": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.10344827586206896,
+            "evidence_recall_at_1": 0.08620689655172414,
+            "hit_at_3": 0.1896551724137931,
+            "evidence_recall_at_3": 0.1724137931034483,
+            "hit_at_5": 0.27586206896551724,
+            "evidence_recall_at_5": 0.25,
+            "hit_at_8": 0.3103448275862069,
+            "evidence_recall_at_8": 0.29310344827586204,
+            "mrr_at_8": 0.16067323481116585,
+            "all_evidence_at_8": 0.27586206896551724,
+            "source_recall_at_8": 0.3793103448275862
+          },
+          "latency_ms": {
+            "embedding": {
+              "p50": 0.0,
+              "p95": 0.0
+            },
+            "search": {
+              "p50": 38.29,
+              "p95": 63.15
+            },
+            "total": {
+              "p50": 45.78,
+              "p95": 74.34
+            }
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": null,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.20833333333333334
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.23076923076923078
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.23076923076923078
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 0.75
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.08333333333333333
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.2222222222222222
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.2727272727272727
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.5
+              }
+            }
+          }
+        },
+        "vector": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.25862068965517243,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.3793103448275862,
+            "evidence_recall_at_3": 0.3448275862068966,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5,
+            "evidence_recall_at_8": 0.45689655172413796,
+            "mrr_at_8": 0.34125615763546796,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5603448275862069
+          },
+          "latency_ms": {
+            "embedding": {
+              "p50": 780.65,
+              "p95": 1040.76
+            },
+            "search": {
+              "p50": 96.01,
+              "p95": 179.36
+            },
+            "total": {
+              "p50": 875.53,
+              "p95": 1154.4
+            }
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.34615384615384615
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.6666666666666666
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.2692307692307692
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.3103448275862069,
+            "evidence_recall_at_1": 0.2672413793103448,
+            "hit_at_3": 0.39655172413793105,
+            "evidence_recall_at_3": 0.35344827586206895,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.41379310344827586,
+            "hit_at_8": 0.5172413793103449,
+            "evidence_recall_at_8": 0.46551724137931033,
+            "mrr_at_8": 0.3731527093596059,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5517241379310345
+          },
+          "latency_ms": {
+            "embedding": {
+              "p50": 764.47,
+              "p95": 1046.7
+            },
+            "search": {
+              "p50": 129.23,
+              "p95": 202.36
+            },
+            "total": {
+              "p50": 933.44,
+              "p95": 1167.89
+            }
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4583333333333333
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        }
+      },
+      "artifact_directory": "20261209T173558Z-rescore-5d3516",
+      "changed_cases": [
+        "gs-053",
+        "gs-057"
+      ],
+      "original_artifacts_preserved": true,
+      "artifact_sha256": {
+        "report.json": "9d2125b508364c291ba65962441651bec949c80c3dce33819e5e7d22b70aea87",
+        "metrics.csv": "d10fc78cda6e7b975d3e7c8ff0e391854e3f7c6e16f49278a06b6c21c25c92cc",
+        "README.md": "2df86281cc6dd5e0fe25bac2e85f5b159936d46bed0363f0bb79b8effec25c9c",
+        "results.jsonl": "6cc374b5fd372350a4f660d898bc95165f2b0de6240d6393be96db804bab106b",
+        "ragas.jsonl": "a375cf3604ca4551780c6704f409684c762e4d8ee1d1faeb4250e06651d9261c"
+      }
+    },
+    {
+      "build_id": "0938adc9efeddb43522e5703715b43383207f67326f2a806e787df16e32630a6",
+      "version": "golden-retrieval-v2",
+      "source_matching_version": "golden-retrieval-v1",
+      "source_report_sha256": "bedaf3785ca8f4fde58ed80b67a5ff2fed29235d777c157f92bc66aead8abfe2",
+      "source_results_sha256": "7b2eeccfae7edf5418a269f49ecec61a7d6f13f1c7fa499bc4648de055843c62",
+      "golden_sha256": "763b96fffa735c04fcbbb88c6bae868412dd0fd34f9dd6bf6a088ca27905c301",
+      "split": "sviluppo",
+      "filters": "oracle",
+      "queries_completed": 204,
+      "summary": {
+        "text": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 10,
+          "metrics": {
+            "hit_at_1": 0.25862068965517243,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.3793103448275862,
+            "evidence_recall_at_3": 0.35344827586206895,
+            "hit_at_5": 0.5,
+            "evidence_recall_at_5": 0.4482758620689655,
+            "hit_at_8": 0.603448275862069,
+            "evidence_recall_at_8": 0.5517241379310345,
+            "mrr_at_8": 0.35474137931034483,
+            "all_evidence_at_8": 0.5,
+            "source_recall_at_8": 0.7068965517241379
+          },
+          "latency_ms": {
+            "embedding": {
+              "p50": 0.0,
+              "p95": 0.0
+            },
+            "search": {
+              "p50": 26.5,
+              "p95": 51.02
+            },
+            "total": {
+              "p50": 34.87,
+              "p95": 73.01
+            }
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": null,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.6041666666666666
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.6923076923076923
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.2916666666666667
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.4230769230769231
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 0.75
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.75
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.3888888888888889
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.5454545454545454
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.5
+              }
+            }
+          }
+        },
+        "vector": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 10,
+          "metrics": {
+            "hit_at_1": 0.5,
+            "evidence_recall_at_1": 0.46551724137931033,
+            "hit_at_3": 0.6551724137931034,
+            "evidence_recall_at_3": 0.6120689655172413,
+            "hit_at_5": 0.7241379310344828,
+            "evidence_recall_at_5": 0.6810344827586207,
+            "hit_at_8": 0.7758620689655172,
+            "evidence_recall_at_8": 0.7327586206896551,
+            "mrr_at_8": 0.5955665024630542,
+            "all_evidence_at_8": 0.6896551724137931,
+            "source_recall_at_8": 0.8103448275862069
+          },
+          "latency_ms": {
+            "embedding": {
+              "p50": 681.64,
+              "p95": 1065.92
+            },
+            "search": {
+              "p50": 56.2,
+              "p95": 188.5
+            },
+            "total": {
+              "p50": 754.72,
+              "p95": 1223.02
+            }
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.7708333333333334
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.8461538461538461
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.7777777777777778
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.6538461538461539
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.8333333333333334
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.6666666666666666
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.6363636363636364
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.75
+              }
+            }
+          }
+        },
+        "hybrid": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 10,
+          "metrics": {
+            "hit_at_1": 0.5,
+            "evidence_recall_at_1": 0.46551724137931033,
+            "hit_at_3": 0.6379310344827587,
+            "evidence_recall_at_3": 0.5948275862068966,
+            "hit_at_5": 0.7068965517241379,
+            "evidence_recall_at_5": 0.6637931034482759,
+            "hit_at_8": 0.7413793103448276,
+            "evidence_recall_at_8": 0.6982758620689655,
+            "mrr_at_8": 0.5857963875205254,
+            "all_evidence_at_8": 0.6551724137931034,
+            "source_recall_at_8": 0.8189655172413793
+          },
+          "latency_ms": {
+            "embedding": {
+              "p50": 637.74,
+              "p95": 1172.65
+            },
+            "search": {
+              "p50": 76.66,
+              "p95": 189.13
+            },
+            "total": {
+              "p50": 747.06,
+              "p95": 1279.02
+            }
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.7708333333333334
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.8461538461538461
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.6666666666666666
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.6538461538461539
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.75
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.6363636363636364
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.75
+              }
+            }
+          }
+        }
+      },
+      "artifact_directory": "20261209T173600Z-rescore-3a134f",
+      "changed_cases": [
+        "gs-053",
+        "gs-057"
+      ],
+      "original_artifacts_preserved": true,
+      "artifact_sha256": {
+        "report.json": "e77db44888e4b4337a0749f36e56c31808202bd25f7069fbd6977eef5b7186a3",
+        "metrics.csv": "ae61727695a7714c324872e5c716430d5be5b5ce317cd53bc056a4d90d79bf78",
+        "README.md": "c1d4372c0eb47635907a69691d9b23f4d1871639cb7391d83f28a58c672a2aa2",
+        "results.jsonl": "320dca29edaf766dcdb8afbf4c0561706bf3e40a2e2c05dd555e2a3bde2fb61b",
+        "ragas.jsonl": "19454f8058a9c2bdf50504ebd985cc83e3a43e87699ea584cba2265239f9cd73"
+      }
+    }
+  ],
+  "ranking_experiments": [
+    {
+      "status": "complete",
+      "version": "ranking-comparison-v1",
+      "matcher": "golden-retrieval-v2",
+      "build_id": "0938adc9efeddb43522e5703715b43383207f67326f2a806e787df16e32630a6",
+      "golden_sha256": "763b96fffa735c04fcbbb88c6bae868412dd0fd34f9dd6bf6a088ca27905c301",
+      "split": "sviluppo",
+      "case_ids": [
+        "gs-001",
+        "gs-002",
+        "gs-004",
+        "gs-005",
+        "gs-007",
+        "gs-009",
+        "gs-011",
+        "gs-018",
+        "gs-021",
+        "gs-022",
+        "gs-023",
+        "gs-026",
+        "gs-027",
+        "gs-028",
+        "gs-031",
+        "gs-032",
+        "gs-033",
+        "gs-036",
+        "gs-037",
+        "gs-038",
+        "gs-041",
+        "gs-042",
+        "gs-043",
+        "gs-046",
+        "gs-047",
+        "gs-048",
+        "gs-051",
+        "gs-052",
+        "gs-053",
+        "gs-056",
+        "gs-057",
+        "gs-058",
+        "gs-061",
+        "gs-062",
+        "gs-063",
+        "gs-066",
+        "gs-067",
+        "gs-068",
+        "gs-071",
+        "gs-072",
+        "gs-073",
+        "gs-076",
+        "gs-077",
+        "gs-078",
+        "gs-081",
+        "gs-082",
+        "gs-083",
+        "gs-086",
+        "gs-087",
+        "gs-088",
+        "gs-091",
+        "gs-092",
+        "gs-093",
+        "gs-096",
+        "gs-097",
+        "gs-098",
+        "gs-101",
+        "gs-102",
+        "gs-103",
+        "gs-106",
+        "gs-107",
+        "gs-108",
+        "gs-111",
+        "gs-112",
+        "gs-113",
+        "gs-116",
+        "gs-117",
+        "gs-118"
+      ],
+      "draft_cases": 68,
+      "limited": false,
+      "candidates_per_channel": 40,
+      "text_weights": [
+        0,
+        0.25,
+        0.5,
+        1
+      ],
+      "default_text_weight": 0.25,
+      "min_similarity": 0.5,
+      "implementation_sha256": "be94e6afae2ef0b998d6f8e93f6ee1ec4febe0bfc13f6e65db56154310019630",
+      "queries_completed": 68,
+      "variants": {
+        "hybrid_text_0": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.25862068965517243,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.3793103448275862,
+            "evidence_recall_at_3": 0.3448275862068966,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5,
+            "evidence_recall_at_8": 0.45689655172413796,
+            "mrr_at_8": 0.34125615763546796,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5603448275862069
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.34615384615384615
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.6666666666666666
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.2692307692307692
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid_text_0.25": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.3103448275862069,
+            "evidence_recall_at_1": 0.2672413793103448,
+            "hit_at_3": 0.39655172413793105,
+            "evidence_recall_at_3": 0.35344827586206895,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.41379310344827586,
+            "hit_at_8": 0.5172413793103449,
+            "evidence_recall_at_8": 0.46551724137931033,
+            "mrr_at_8": 0.3731527093596059,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5517241379310345
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4583333333333333
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid_text_0.5": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.27586206896551724,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.43103448275862066,
+            "evidence_recall_at_3": 0.3793103448275862,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5172413793103449,
+            "evidence_recall_at_8": 0.46551724137931033,
+            "mrr_at_8": 0.352175697865353,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5431034482758621
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4583333333333333
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid_text_1": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.2413793103448276,
+            "evidence_recall_at_1": 0.20689655172413793,
+            "hit_at_3": 0.3620689655172414,
+            "evidence_recall_at_3": 0.3275862068965517,
+            "hit_at_5": 0.4482758620689655,
+            "evidence_recall_at_5": 0.4051724137931034,
+            "hit_at_8": 0.5172413793103449,
+            "evidence_recall_at_8": 0.46551724137931033,
+            "mrr_at_8": 0.3245689655172414,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5086206896551724
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.46153846153846156
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.08333333333333333
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "text": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.10344827586206896,
+            "evidence_recall_at_1": 0.08620689655172414,
+            "hit_at_3": 0.1896551724137931,
+            "evidence_recall_at_3": 0.1724137931034483,
+            "hit_at_5": 0.27586206896551724,
+            "evidence_recall_at_5": 0.25,
+            "hit_at_8": 0.3103448275862069,
+            "evidence_recall_at_8": 0.29310344827586204,
+            "mrr_at_8": 0.16067323481116585,
+            "all_evidence_at_8": 0.27586206896551724,
+            "source_recall_at_8": 0.3793103448275862
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": null,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.20833333333333334
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.23076923076923078
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.23076923076923078
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 0.75
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.08333333333333333
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.2222222222222222
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.2727272727272727
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.5
+              }
+            }
+          }
+        },
+        "vector": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.25862068965517243,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.3793103448275862,
+            "evidence_recall_at_3": 0.3448275862068966,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5,
+            "evidence_recall_at_8": 0.45689655172413796,
+            "mrr_at_8": 0.34125615763546796,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5603448275862069
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.34615384615384615
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.6666666666666666
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.2692307692307692
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        }
+      },
+      "candidate_coverage": {
+        "evidence_recall": 0.7586206896551724,
+        "all_evidence": 0.7241379310344828,
+        "note": "Disponibilità nel pool; non garantisce che tutto entri in otto chunk."
+      },
+      "shared_retrieval_latency_ms": {
+        "p50": 771.46,
+        "p95": 1199.58
+      },
+      "artifact_directory": "20261209T173642Z-ranking-c40-ce4d83",
+      "artifact_sha256": {
+        "report.json": "aae97c9a3213dcc8d2c4875b764bf0ee38bc4adf24833da04308cf1e0ef2da66",
+        "metrics.csv": "b65eab1250661681aae647b28db7bde6a6c80cc064bfb0226cf8eeba72f7a020",
+        "results.jsonl": "980559eff3621175f11c44643e4a3e13cbe9139822280d3abf56622295765c8d",
+        "candidates.jsonl": "40c043203a29b10b7e896d43d3006cb9f4eec5d023d2a5a06d4a499e13c64e7a"
+      }
+    },
+    {
+      "status": "complete",
+      "version": "ranking-comparison-v1",
+      "matcher": "golden-retrieval-v2",
+      "build_id": "0938adc9efeddb43522e5703715b43383207f67326f2a806e787df16e32630a6",
+      "golden_sha256": "763b96fffa735c04fcbbb88c6bae868412dd0fd34f9dd6bf6a088ca27905c301",
+      "split": "sviluppo",
+      "case_ids": [
+        "gs-001",
+        "gs-002",
+        "gs-004",
+        "gs-005",
+        "gs-007",
+        "gs-009",
+        "gs-011",
+        "gs-018",
+        "gs-021",
+        "gs-022",
+        "gs-023",
+        "gs-026",
+        "gs-027",
+        "gs-028",
+        "gs-031",
+        "gs-032",
+        "gs-033",
+        "gs-036",
+        "gs-037",
+        "gs-038",
+        "gs-041",
+        "gs-042",
+        "gs-043",
+        "gs-046",
+        "gs-047",
+        "gs-048",
+        "gs-051",
+        "gs-052",
+        "gs-053",
+        "gs-056",
+        "gs-057",
+        "gs-058",
+        "gs-061",
+        "gs-062",
+        "gs-063",
+        "gs-066",
+        "gs-067",
+        "gs-068",
+        "gs-071",
+        "gs-072",
+        "gs-073",
+        "gs-076",
+        "gs-077",
+        "gs-078",
+        "gs-081",
+        "gs-082",
+        "gs-083",
+        "gs-086",
+        "gs-087",
+        "gs-088",
+        "gs-091",
+        "gs-092",
+        "gs-093",
+        "gs-096",
+        "gs-097",
+        "gs-098",
+        "gs-101",
+        "gs-102",
+        "gs-103",
+        "gs-106",
+        "gs-107",
+        "gs-108",
+        "gs-111",
+        "gs-112",
+        "gs-113",
+        "gs-116",
+        "gs-117",
+        "gs-118"
+      ],
+      "draft_cases": 68,
+      "limited": false,
+      "candidates_per_channel": 80,
+      "text_weights": [
+        0,
+        0.25,
+        0.5,
+        1
+      ],
+      "default_text_weight": 0.25,
+      "min_similarity": 0.5,
+      "implementation_sha256": "be94e6afae2ef0b998d6f8e93f6ee1ec4febe0bfc13f6e65db56154310019630",
+      "queries_completed": 68,
+      "variants": {
+        "hybrid_text_0": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.25862068965517243,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.3793103448275862,
+            "evidence_recall_at_3": 0.3448275862068966,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5,
+            "evidence_recall_at_8": 0.45689655172413796,
+            "mrr_at_8": 0.34125615763546796,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5603448275862069
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.34615384615384615
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.6666666666666666
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.2692307692307692
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid_text_0.25": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.3103448275862069,
+            "evidence_recall_at_1": 0.2672413793103448,
+            "hit_at_3": 0.39655172413793105,
+            "evidence_recall_at_3": 0.35344827586206895,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.41379310344827586,
+            "hit_at_8": 0.5344827586206896,
+            "evidence_recall_at_8": 0.4827586206896552,
+            "mrr_at_8": 0.3748973727422003,
+            "all_evidence_at_8": 0.43103448275862066,
+            "source_recall_at_8": 0.5517241379310345
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.5
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.46153846153846156
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid_text_0.5": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.27586206896551724,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.41379310344827586,
+            "evidence_recall_at_3": 0.3620689655172414,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5172413793103449,
+            "evidence_recall_at_8": 0.46551724137931033,
+            "mrr_at_8": 0.35043103448275864,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5431034482758621
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4583333333333333
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.46153846153846156
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.08333333333333333
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "hybrid_text_1": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.2413793103448276,
+            "evidence_recall_at_1": 0.20689655172413793,
+            "hit_at_3": 0.3620689655172414,
+            "evidence_recall_at_3": 0.3275862068965517,
+            "hit_at_5": 0.43103448275862066,
+            "evidence_recall_at_5": 0.3879310344827586,
+            "hit_at_8": 0.5172413793103449,
+            "evidence_recall_at_8": 0.46551724137931033,
+            "mrr_at_8": 0.32317323481116583,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5258620689655172
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.46153846153846156
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.5833333333333334
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.38461538461538464
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.08333333333333333
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        },
+        "text": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.10344827586206896,
+            "evidence_recall_at_1": 0.08620689655172414,
+            "hit_at_3": 0.1896551724137931,
+            "evidence_recall_at_3": 0.1724137931034483,
+            "hit_at_5": 0.27586206896551724,
+            "evidence_recall_at_5": 0.25,
+            "hit_at_8": 0.3103448275862069,
+            "evidence_recall_at_8": 0.29310344827586204,
+            "mrr_at_8": 0.16067323481116585,
+            "all_evidence_at_8": 0.27586206896551724,
+            "source_recall_at_8": 0.3793103448275862
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": null,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.20833333333333334
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.23076923076923078
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.23076923076923078
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 0.75
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.08333333333333333
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.2222222222222222
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.2727272727272727
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.5
+              }
+            }
+          }
+        },
+        "vector": {
+          "answerable_cases": 58,
+          "unanswerable_cases": 10,
+          "cases_with_filter_exclusions": 0,
+          "metrics": {
+            "hit_at_1": 0.25862068965517243,
+            "evidence_recall_at_1": 0.23275862068965517,
+            "hit_at_3": 0.3793103448275862,
+            "evidence_recall_at_3": 0.3448275862068966,
+            "hit_at_5": 0.46551724137931033,
+            "evidence_recall_at_5": 0.4224137931034483,
+            "hit_at_8": 0.5,
+            "evidence_recall_at_8": 0.45689655172413796,
+            "mrr_at_8": 0.34125615763546796,
+            "all_evidence_at_8": 0.41379310344827586,
+            "source_recall_at_8": 0.5603448275862069
+          },
+          "negative_diagnostics": {
+            "with_hits": 10,
+            "with_similarity_above_threshold": 10,
+            "threshold": 0.5,
+            "note": "Punteggi diagnostici, non misura di astensione o correttezza."
+          },
+          "breakdown": {
+            "area": {
+              "auto_e_altri_veicoli": {
+                "cases": 24,
+                "evidence_recall_at_8": 0.4166666666666667
+              },
+              "casa_e_famiglia": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.34615384615384615
+              },
+              "previdenza": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.6666666666666666
+              },
+              "vita_e_risparmio": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.4444444444444444
+              }
+            },
+            "tipo": {
+              "copertura": {
+                "cases": 13,
+                "evidence_recall_at_8": 0.2692307692307692
+              },
+              "definizione": {
+                "cases": 4,
+                "evidence_recall_at_8": 1.0
+              },
+              "esclusione": {
+                "cases": 12,
+                "evidence_recall_at_8": 0.16666666666666666
+              },
+              "importo": {
+                "cases": 9,
+                "evidence_recall_at_8": 0.5555555555555556
+              },
+              "modulo": {
+                "cases": 1,
+                "evidence_recall_at_8": 1.0
+              },
+              "procedura": {
+                "cases": 11,
+                "evidence_recall_at_8": 0.36363636363636365
+              },
+              "requisiti": {
+                "cases": 8,
+                "evidence_recall_at_8": 0.875
+              }
+            }
+          }
+        }
+      },
+      "candidate_coverage": {
+        "evidence_recall": 0.8017241379310345,
+        "all_evidence": 0.7758620689655172,
+        "note": "Disponibilità nel pool; non garantisce che tutto entri in otto chunk."
+      },
+      "shared_retrieval_latency_ms": {
+        "p50": 666.25,
+        "p95": 1087.26
+      },
+      "artifact_directory": "20261209T173744Z-ranking-c80-1c7aed",
+      "artifact_sha256": {
+        "report.json": "4dc2d32d5410016e630ff36f3b3ef30923f616ffddb0803826790673325bc545",
+        "metrics.csv": "70941f6c887fcacec9db63ea97b4f53c4c80cadb80c75a1adccc44bae9aec327",
+        "results.jsonl": "b60032c47610109f01638231b163a849e8871512d4088dd7dc6df54e09396244",
+        "candidates.jsonl": "68100e170cf1aadd2ef9563cb0b3206149fb73e88d5060a67c373856154feed3"
+      }
+    }
+  ]
+}

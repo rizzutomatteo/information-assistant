@@ -1,11 +1,13 @@
 # RAG: implementazione attuale e riferimento per la relazione
 
-Documentazione aggiornata il **27 novembre 2026**. Stato operativo della baseline verificato
-il 26 novembre; le modifiche qui descritte al glossario sono ancora da integrare.
+Documentazione aggiornata il **12 dicembre 2026**. Il corpus ripulito è stato reindicizzato;
+il recupero separato del glossario resta da integrare. La campagna di valutazione del retrieval
+è descritta in [`evaluation/retrieval/`](evaluation/retrieval/README.md).
 
 Questo documento spiega il lavoro svolto nella cartella [`rag/`](rag/README.md), le scelte
-adottate e i punti ancora da completare. La relazione LaTeX è stata aggiornata con queste
-informazioni: le funzionalità descritte come future rimangono distinte da quelle già implementate.
+adottate e i punti ancora da completare. La relazione LaTeX contiene l'aggiornamento architetturale
+del 27 novembre; le misure preliminari del 7 dicembre sono documentate qui e nei report della
+campagna, senza trasferirle automaticamente nella relazione come risultati definitivi.
 
 ## 1. Che cosa è stato realizzato
 
@@ -27,9 +29,10 @@ La generazione di una sintesi con un LLM è predisposta nel codice. Nella config
 attualmente attiva la chiave del modello generativo è assente: il backend restituisce
 estratti delle fonti, presentandoli come tali.
 
-L'indicizzazione completa è terminata e la build verificata comprende tutti i documenti e le FAQ
-della versione precedente alla nuova pulizia del corpus. La rimozione dei glossari e il loro
-recupero separato richiedono una nuova preparazione e indicizzazione.
+La nuova indicizzazione completa è terminata il 7 dicembre. La build attiva
+`0938adc9efeddb43522e5703715b43383207f67326f2a806e787df16e32630a6` comprende il corpus ripulito,
+con gli indici e i glossari rimossi dai chunk ordinari e la FAQ duplicata eliminata dal JSON.
+Il recupero delle definizioni dalla raccolta separata richiede ancora un'integrazione dedicata.
 
 ## 2. Fonti e dimensioni della base
 
@@ -39,27 +42,26 @@ I documenti appartengono alle aree Auto e altri veicoli, Casa e famiglia, Vita e
 e Previdenza. Questa fase parte dal testo già preparato: non esegue nuovamente la conversione
 PDF o l'OCR. Le fonti sono montate nel container in sola lettura.
 
-I conteggi seguenti descrivono la build completa verificata, **precedente alla rimozione dei
-glossari dai 24 documenti**. Non sono una misura del corpus appena ripulito e andranno aggiornati
-dopo la nuova indicizzazione.
+La nuova preparazione è `/output/preparazioni/9ea073596e901730`. I conteggi precedenti sono
+conservati per rendere leggibile il cambiamento, senza confondere le due versioni del corpus.
 
-| Elemento | Quantità nella build completa precedente alla pulizia |
-|---|---:|
-| Documenti Markdown | 138 |
-| Record FAQ | 171 |
-| Fonti complessive, contando ogni FAQ come fonte | 309 |
-| Chunk dei documenti | 4.877 |
-| Passaggi FAQ completi | 171 |
-| Passaggi complessivi | 5.048 |
-| Rappresentazioni ricercabili | 5.219 |
+| Elemento | Prima della pulizia | Build del 7 dicembre |
+|---|---:|---:|
+| Documenti Markdown | 138 | 138 |
+| Record FAQ | 171 | 170 |
+| Fonti complessive, contando ogni FAQ come fonte | 309 | 308 |
+| Chunk dei documenti | 4.877 | 4.684 |
+| Passaggi FAQ completi | 171 | 170 |
+| Passaggi complessivi | 5.048 | 4.854 |
+| Rappresentazioni ricercabili | 5.219 | 5.024 |
 
 Ogni chunk documentale ha una rappresentazione vettoriale. Ogni FAQ ne ha due, quindi
-le rappresentazioni sono 4.877 + 171 × 2. Questo numero non coincide necessariamente con
+le rappresentazioni attuali sono 4.684 + 170 × 2. Questo numero non coincide necessariamente con
 quello dei vettori distinti nella cache: testi identici condividono il calcolo.
 
-Nel JSON ci sono 170 domande distinte: due record hanno la stessa domanda e risposte simili.
-I record rimangono conservati, con i loro identificativi; il retrieval raggruppa quelli con
-domanda identica dopo la normalizzazione di maiuscole/minuscole e spazi esterni.
+Il JSON corrente contiene 170 record con domande distinte. Nella versione precedente due record
+avevano la stessa domanda e risposte simili. Il retrieval conserva comunque il raggruppamento
+difensivo per domanda identica, normalizzando maiuscole/minuscole e spazi esterni.
 
 ## 3. Come funziona il chunking
 
@@ -124,7 +126,8 @@ Il miglioramento della qualità deve ancora essere misurato.
 La pulizia riguarda il testo destinato al retrieval e conserva i riferimenti alle pagine
 originali. Le definizioni non vengono eliminate dalla base di conoscenza: verranno conservate
 separatamente con **termine, definizione, prodotto, edizione, documento e pagina di origine**.
-La nuova versione dei testi deve ancora essere integrata nella build indicizzata descritta sopra.
+La nuova versione dei testi è integrata nella build del 7 dicembre; i 24 JSON delle definizioni
+sono conservati in [`assistente/glossario/`](assistente/glossario/) e non sono ancora ricercabili.
 
 La raccolta del glossario è prevista come struttura logica separata nello stesso PostgreSQL;
 non richiede un altro motore di database. Il recupero del glossario e il suo inserimento nel
@@ -218,14 +221,27 @@ La componente testuale usa il full-text search italiano di PostgreSQL, un indice
 `ts_rank_cd`, con normalizzazione rispetto alla lunghezza. Non è BM25. La domanda viene
 normalizzata in termini lessicali, combinati in OR per recuperare candidati.
 
-In modalità `hybrid` si recuperano fino a 40 candidati per ciascuno dei tre canali:
+Nel file Compose base, in modalità `hybrid` si recuperano fino a 40 candidati per ciascuno dei tre canali:
 domande FAQ, contenuti completi/documentali e ricerca testuale. Le graduatorie vengono
 combinate con **Reciprocal Rank Fusion**, con costante 60. Il contributo semantico ha peso 1;
 quello testuale ha peso iniziale 0,25, configurabile con `RAG_TEXT_WEIGHT`.
 
-Il limite predefinito dei risultati è 8. I punteggi di fusione esprimono un ordinamento,
-non una probabilità di correttezza. Il reranker Qwen3 previsto nel progetto deve ancora
-essere collegato e valutato.
+Il limite predefinito dei risultati è 8. `RAG_CANDIDATES` controlla il pool per canale,
+mentre `limit` controlla quante evidenze finali vengono restituite. I punteggi RRF esprimono
+un ordinamento, non una probabilità di correttezza.
+
+```mermaid
+flowchart LR
+    Q[Domanda] --> V[FAQ e documenti: ricerca vettoriale esatta]
+    Q --> T[Full-text italiano: ts_rank_cd]
+    V --> R[Fusione RRF e deduplicazione]
+    T --> R
+    R --> H[8 evidenze con fonti e citazioni]
+```
+
+Il ranking testuale nativo e la fusione vengono misurati sul golden set. Non è presente
+un cross-encoder nel percorso attuale; i risultati del confronto c40/c80 sono riassunti
+nella [guida alla valutazione](evaluation/retrieval/README.md).
 
 ## 7. Build, cache e riproducibilità
 
@@ -348,8 +364,10 @@ Questi dati di prova rimangono separati dalla knowledge base pubblica.
 
 Lo script del golden set controlla struttura, riferimenti, citazioni, pagine e coerenza dei dati
 fittizi. La verifica automatica non certifica la correttezza delle risposte attese: i casi
-richiedono ancora revisione umana. Finché sono bozze, i relativi file restano fuori dal repository.
-Il set è stato preparato, ma non è ancora stato eseguito come valutazione completa della baseline.
+richiedono ancora revisione umana. I file sono ora versionati in
+[`evaluation/golden_set/`](evaluation/golden_set/README.md). Il controllo del 7 dicembre passa
+senza errori e segnala 54 citazioni ripetute fra documenti. La valutazione del retrieval usa
+soltanto i casi pubblici dello sviluppo; non è una valutazione completa dell'assistente.
 
 Le fonti documentali sono espresse come citazione, documento e pagina, senza dipendere dagli ID
 dei chunk: si potranno quindi confrontare strategie di chunking diverse. Dopo la pulizia e
@@ -359,6 +377,40 @@ l'evidenza contenuta nelle clausole dalle definizioni fornite come contesto ausi
 I casi di sviluppo serviranno per scegliere chunking, pesi e soglie. I casi di test resteranno
 riservati alla valutazione. Il piccolo smoke test di sei domande descritto sopra è una verifica
 precedente e distinta da questo golden set.
+
+### Valutazione del retrieval
+
+Il comando `valuta-golden` seleziona 58 casi pubblici di sviluppo con risposta attesa e 10
+senza fonte. Confronta testuale, vettoriale e ibrido, misurando Hit@k, recall delle evidenze,
+MRR@8, copertura completa e tempi. I negativi rimangono separati; non viene generata una
+risposta del chatbot. Il test riservato resta intatto e i casi sono ancora in bozza.
+
+Il matcher v2 verifica le citazioni nel corpo, fra parti adiacenti dello stesso padre e nelle
+intestazioni effettivamente presenti nella fonte, nella pagina e nel contesto del risultato.
+`rivaluta-golden` ricalcola le metriche sugli stessi hit senza ripetere il retrieval.
+`confronta-ranking` confronta pesi RRF e pool di candidati conservando il medesimo input.
+
+| Configurazione di sviluppo | Hit@8 | Recall evidenze@8 | Tutte le evidenze@8 |
+|---|---:|---:|---:|
+| Ibrido, c40, peso testuale 0,25 | 30/58 | 46,55% | 24/58 |
+| Ibrido, c80, peso testuale 0,25 | 31/58 | 48,28% | 25/58 |
+
+Nel pool c80 sono presenti tutte le evidenze per 45/58 casi, mentre nei primi otto soltanto
+per 25/58. L'audit delle 71 evidenze le ritrova nel corpo o nelle intestazioni: su questo
+campione il basso recupero non dimostra che il testo sia stato perso durante il chunking.
+La revisione di prodotto/edizione segnala 11 esclusioni da valutare senza ricavare metadati
+dalle risposte attese. Il giudizio opzionale Ragas riguarda soltanto i contesti già recuperati
+ed esige un modello giudice configurato separatamente.
+
+Il reranker Qwen su CPU è stato scartato per la latenza: circa 10–12 minuti per 80 candidati,
+con campagna interrotta a 20/68 casi. La valutazione incompleta non consente conclusioni
+sulla qualità; codice, configurazione e dipendenze sperimentali sono stati rimossi.
+La baseline mantiene embedding Qwen3, PostgreSQL/pgvector e fusione RRF.
+
+Comandi, limiti delle misure, risultati e revisione dei metadati sono nella
+[guida alla valutazione](evaluation/retrieval/README.md). Gli output completi e i resoconti
+storici restano in `evaluation/runs/`, esclusa da Git. Nessun dato del gestionale è stato
+aggiunto alla knowledge base pubblica.
 
 ## 11. Allineamento della relazione e lavoro successivo
 
@@ -374,15 +426,16 @@ contributo separato di chunk e definizioni. Le figure dell'architettura usano or
 | Chunking | Parser e chunker Python sui Markdown già disponibili; Docling HybridChunker non è usato in questa baseline. |
 | FAQ | Voce completa con due rappresentazioni ricercabili e raggruppamento per domanda identica. |
 | Edizioni e validità | Metadati iniziali e filtri espliciti; catalogazione autorevole e selezione automatica dell'edizione contrattuale ancora da completare. |
-| Reranking | Qwen3-Reranker previsto, non ancora integrato. |
+| Reranking | Rimosso dopo la prova CPU; la baseline usa la fusione RRF. |
 | Risposte | Modalità estrattiva attiva; sintesi LLM predisposta ma non attivata o validata in questa fase. |
 | Glossario | Estratto dai 24 documenti; raccolta separata, lookup e passaggio delle definizioni all'LLM da implementare. |
-| Valutazione | Test tecnici e piccolo smoke test; golden set di 163 casi preparato, con revisione umana, esecuzione e calibrazione ancora da completare. |
+| Valutazione | Benchmark del retrieval sui casi pubblici di sviluppo, export Ragas e giudice opzionale dei contesti; revisione umana, test riservato e calibrazione ancora da completare. |
 | Aggiornamenti della base | Build separate, cache e cambio atomico del puntatore; pianificazione degli aggiornamenti e accettazione automatica per qualità ancora future. |
-| Orchestrazione e dati personali | Grafo completo, guardrail semantici, memoria, audit, handover e server polizze autenticato ancora da integrare. |
+| Orchestrazione e dati personali | Gestionale con API cliente/operatore e audit disponibile separatamente; login del sito, orchestrazione e chat ancora da collegare. |
 
-Il consolidamento richiede di integrare il corpus ripulito, predisporre il glossario separato,
-verificare metadati e chunk e ricontrollare le fonti del golden set. Dopo la revisione umana
-si potranno misurare retrieval e contributo del glossario sui casi di sviluppo. Reranking,
-generazione e applicazione andranno collegati e valutati aggiornando la relazione sulla base
+Il consolidamento richiede di integrare il recupero del glossario separato e verificare metadati,
+chunk e risposte di riferimento del golden set. Le misure preliminari di retrieval sui casi di
+sviluppo permettono ora di individuare gli errori; il contributo del glossario richiederà una
+prova successiva sulla stessa base di confronto. Generazione e applicazione andranno
+collegati e valutati aggiornando la relazione sulla base
 di implementazioni e misure effettive.

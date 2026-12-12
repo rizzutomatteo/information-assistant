@@ -1,0 +1,192 @@
+{
+  "status": "reviewed_findings_proposals_not_applied",
+  "build_id": "0938adc9efeddb43522e5703715b43383207f67326f2a806e787df16e32630a6",
+  "split": "sviluppo",
+  "case_count": 10,
+  "reference_count": 11,
+  "note": "Audit basato sulle fonti. Le proposte non attribuiscono edizioni mancanti e non modificano il golden.",
+  "issues": [
+    {
+      "case_id": "gs-002",
+      "reference_id": "6df234adfa4da4dcbbd8",
+      "source_id": "doc:auto_e_altri_veicoli/dip_aggiuntivo_documento_informativo_precontrattuale_aggiuntivo_auto.md",
+      "filter_product": "Velaria Auto",
+      "filter_edition": "07/2026",
+      "excluded_fields": [
+        "edition"
+      ],
+      "actual_products": [
+        "Velaria Auto"
+      ],
+      "actual_edition": null,
+      "finding": "Data di aggiornamento 16/07/2026, non dichiarazione esplicita di edizione contrattuale.",
+      "source_evidence": "Prodotto: Velaria Auto; Data di aggiornamento: 16/07/2026",
+      "page": 1,
+      "decision": "Mantenere document_date; confermare il collegamento alla edizione con il catalogo del set informativo."
+    },
+    {
+      "case_id": "gs-002",
+      "reference_id": "e7e7275a457d6be4bbb9",
+      "source_id": "doc:auto_e_altri_veicoli/condizioni_di_assicurazione_auto.md",
+      "filter_product": "Velaria Auto",
+      "filter_edition": "07/2026",
+      "excluded_fields": [
+        "product",
+        "edition"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "Prodotto confermato nel testo, non rilevato dal confronto letterale iniziale; edizione non esplicita nel Markdown.",
+      "source_evidence": "IL PRODOTTO ASSICURATIVO \"AUTO\" DI VELARIA",
+      "page": 11,
+      "proposed_products": [
+        "Velaria Auto"
+      ],
+      "decision": "Prodotto correggibile da fonte; edizione da confermare. Non copiarla dal golden o dal suffisso del file."
+    },
+    {
+      "case_id": "gs-007",
+      "reference_id": "333924a7b7013b27e044",
+      "source_id": "doc:previdenza/modulo_di_richiesta_di_rendita_integrativa_temporanea_anticipata_rita.md",
+      "filter_product": "Pensione Integrativa Velaria",
+      "filter_edition": null,
+      "excluded_fields": [
+        "product"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "Modulo R.I.T.A. senza nome esplicito del prodotto Pensione Integrativa Velaria.",
+      "source_evidence": "MODULO DI RICHIESTA DI RENDITA INTEGRATIVA TEMPORANEA ANTICIPATA (R.I.T.A.)",
+      "page": 1,
+      "decision": "Confermare le associazioni di prodotto dal catalogo di pubblicazione; non derivarle dalla cartella o dal golden."
+    },
+    {
+      "case_id": "gs-018",
+      "reference_id": "2d82417b55a9c8cde011",
+      "source_id": "faq:guidare-mio-veicolo",
+      "filter_product": "Velaria Auto",
+      "filter_edition": "07/2026",
+      "excluded_fields": [
+        "product",
+        "edition"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "La risposta cita auto, furgone e van; nessuna edizione.",
+      "decision": "Ambito multiprodotto da catalogare; non assegnare solo Auto o una edizione contrattuale dal golden."
+    },
+    {
+      "case_id": "gs-031",
+      "reference_id": "50ca6b962a730b5d6409",
+      "source_id": "faq:pagamento-carta-prepagata",
+      "filter_product": "Velaria Auto",
+      "filter_edition": "07/2026",
+      "excluded_fields": [
+        "product",
+        "edition"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "FAQ generale di pagamento, senza prodotto ed edizione.",
+      "decision": "Distinguere FAQ generale dai documenti contrattuali filtrati; nessuna edizione inventata."
+    },
+    {
+      "case_id": "gs-036",
+      "reference_id": "4573bfd226cd3f4fa891",
+      "source_id": "faq:cosa-copre-la-garanzia-4-zampe-a-bordo-auto",
+      "filter_product": "Velaria Auto",
+      "filter_edition": "07/2026",
+      "excluded_fields": [
+        "product",
+        "edition"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "La domanda nomina assicurazione auto Velaria in ordine diverso dal nome canonico.",
+      "source_evidence": "Cosa copre la garanzia 4 Zampe a Bordo per l'assicurazione auto Velaria?",
+      "proposed_products": [
+        "Velaria Auto"
+      ],
+      "decision": "Alias di prodotto verificabile nella domanda; l’edizione resta non dichiarata."
+    },
+    {
+      "case_id": "gs-051",
+      "reference_id": "7760d85fbde9011f6608",
+      "source_id": "faq:cosa-copre-la-garanzia-minikasko-abbigliamento-moto",
+      "filter_product": "Velaria Moto",
+      "filter_edition": null,
+      "excluded_fields": [
+        "product"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "La domanda nomina assicurazione moto Velaria in ordine diverso dal nome canonico.",
+      "source_evidence": "Cosa copre la garanzia Minikasko abbigliamento per l'assicurazione moto Velaria?",
+      "proposed_products": [
+        "Velaria Moto"
+      ],
+      "decision": "Alias di prodotto verificabile nella domanda, senza attribuzione automatica di edizione."
+    },
+    {
+      "case_id": "gs-072",
+      "reference_id": "86880ff501e51f698c83",
+      "source_id": "faq:assicurazione-cane-velaria",
+      "filter_product": "Casa Velaria",
+      "filter_edition": "10/2026",
+      "excluded_fields": [
+        "product",
+        "edition"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "FAQ Cane e Gatto; non nomina Casa Velaria.",
+      "decision": "Confermare associazione al prodotto Casa; la categoria ampia e il golden non sono una prova sufficiente."
+    },
+    {
+      "case_id": "gs-091",
+      "reference_id": "a2c5ca865b5e85cad3d4",
+      "source_id": "faq:riscossione-fondo-pensione",
+      "filter_product": "Pensione Integrativa Velaria",
+      "filter_edition": null,
+      "excluded_fields": [
+        "product"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "Domanda generica sul fondo pensione, senza nome completo del prodotto.",
+      "decision": "Confermare ambito del prodotto; revisionare la precisione della FAQ e delle fonti alternative."
+    },
+    {
+      "case_id": "gs-101",
+      "reference_id": "ff0a854dc6cb4a3657ae",
+      "source_id": "faq:costi-fondo-pensione",
+      "filter_product": "Pensione Integrativa Velaria",
+      "filter_edition": null,
+      "excluded_fields": [
+        "product"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "Pensione Integrativa nella domanda e pensione Integrativa di Velaria nella risposta.",
+      "source_evidence": "Con il piano di pensione Integrativa di Velaria non ci sono costi di entrata o di intermediazione.",
+      "proposed_products": [
+        "Pensione Integrativa Velaria"
+      ],
+      "decision": "Nome del prodotto ricostruibile dalla fonte; registrare provenienza della mappatura."
+    },
+    {
+      "case_id": "gs-102",
+      "reference_id": "a035e457be55a77814c5",
+      "source_id": "faq:sospendere-riattivare-versamenti-pensione-integrativa",
+      "filter_product": "Pensione Integrativa Velaria",
+      "filter_edition": null,
+      "excluded_fields": [
+        "product"
+      ],
+      "actual_products": [],
+      "actual_edition": null,
+      "finding": "La FAQ riguarda piano pensione e piano risparmio.",
+      "decision": "Ambito multiprodotto: non restringere la fonte al solo prodotto scritto nel caso del golden."
+    }
+  ]
+}

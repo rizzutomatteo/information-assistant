@@ -1,0 +1,29 @@
+# Avvio opzionale su una nuova istanza: init_env.py --host postgres.
+# Immagine già usata dal progetto: non scarica modelli o un altro motore DB.
+services:
+  postgres:
+    image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    environment:
+      POSTGRES_USER: gestionale_admin
+      POSTGRES_PASSWORD: ${GESTIONALE_ADMIN_PASSWORD:?Generare .env con --host postgres}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  test:
+    environment:
+      GESTIONALE_TEST_ADMIN_DATABASE: ${GESTIONALE_ADMIN_DATABASE:?Generare .env con --host postgres}
+
+volumes:
+  postgres:

@@ -1,0 +1,3 @@
+# Solo nell'immagine di valutazione: le metriche semantiche giudicano i contesti.
+ragas==0.4.4
+openai>=1.100,<3

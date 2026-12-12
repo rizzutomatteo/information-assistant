@@ -1,7 +1,9 @@
 name: velaria-rag
 
 x-runtime: &runtime
-  build: .
+  build:
+    context: .
+    target: runtime
   image: velaria-rag:0.1
   environment: &environment
     RAG_DATABASE: ${RAG_DATABASE:-postgresql://rag:rag@database:5432/rag}
@@ -16,6 +18,7 @@ x-runtime: &runtime
     RAG_MIN_SIMILARITY: ${RAG_MIN_SIMILARITY:-0.5}
     RAG_TEXT_WEIGHT: ${RAG_TEXT_WEIGHT:-0.25}
     RAG_BATCH_SIZE: ${RAG_BATCH_SIZE:-4}
+    RAG_CANDIDATES: ${RAG_CANDIDATES:-40}
   volumes:
     - ../assistente/documenti:/data/fonti:ro
     - ./config:/app/config:ro
@@ -89,6 +92,33 @@ services:
       modelli:
         condition: service_healthy
     mem_limit: 384m
+
+  valutazione:
+    <<: *runtime
+    build:
+      context: .
+      target: evaluation
+    image: velaria-rag-evaluation:0.1
+    profiles: [tools]
+    command: ["velaria-rag", "valuta-golden", "/evaluation/golden_set/golden_set.json"]
+    environment:
+      <<: *environment
+      RAG_EVAL_LLM_KEY: ${RAG_EVAL_LLM_KEY:-}
+      RAG_EVAL_LLM_URL: ${RAG_EVAL_LLM_URL:-}
+      RAG_EVAL_LLM_MODEL: ${RAG_EVAL_LLM_MODEL:-}
+      RAGAS_DO_NOT_TRACK: "true"
+    volumes:
+      - ../assistente/documenti:/data/fonti:ro
+      - ../evaluation/golden_set:/evaluation/golden_set:ro
+      - ./config:/app/config:ro
+      - cache:/cache
+      - risultati:/output
+    depends_on:
+      database:
+        condition: service_healthy
+      modelli:
+        condition: service_healthy
+    mem_limit: 768m
 
 volumes:
   database:

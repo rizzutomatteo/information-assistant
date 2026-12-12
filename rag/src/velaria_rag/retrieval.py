@@ -69,7 +69,15 @@ class Retriever:
     def close(self):
         self.embeddings.close()
 
-    def search(self, question: str, filters: Filters | None = None, limit=None, mode="hybrid"):
+    def search(
+        self,
+        question: str,
+        filters: Filters | None = None,
+        limit=None,
+        mode="hybrid",
+        *,
+        include_candidates=False,
+    ):
         started = perf_counter()
         embedding_ms = 0.0
         filters = filters or Filters()
@@ -127,7 +135,7 @@ class Retriever:
         for hit in hits:
             hit.pop("search_text", None)
             hit["citation"] = citation(hit)
-        return {
+        result = {
             "build_id": active["id"],
             "mode": mode,
             "hits": hits,
@@ -137,6 +145,12 @@ class Retriever:
                 "total": round((perf_counter() - started) * 1000, 2),
             },
         }
+        if include_candidates:
+            result["candidates"] = {
+                name: [{k: v for k, v in row.items() if k != "search_text"} for row in rows]
+                for name, rows in channels.items()
+            }
+        return result
 
 
 def citation(hit: dict):

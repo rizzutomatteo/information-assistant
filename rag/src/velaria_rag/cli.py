@@ -29,6 +29,25 @@ def main():
     search.add_argument("--edition")
     evaluate = commands.add_parser("valuta")
     evaluate.add_argument("file", type=Path)
+    golden = commands.add_parser("valuta-golden", help="Benchmark del solo retrieval")
+    golden.add_argument("file", type=Path)
+    golden.add_argument("--split", choices=["sviluppo", "test"], default="sviluppo")
+    golden.add_argument("--filters", choices=["none", "oracle"], default="none")
+    golden.add_argument("--verified-only", action="store_true")
+    golden.add_argument("--limit", type=int, help="Prova parziale, marcata come tale nel report")
+    replay = commands.add_parser("rivaluta-golden", help="Ricalcola metriche su hit già salvati")
+    replay.add_argument("directory", type=Path)
+    replay.add_argument("file", type=Path, help="Lo stesso golden della prova originale")
+    ranking = commands.add_parser(
+        "confronta-ranking", help="Confronto sullo stesso pool di candidati"
+    )
+    ranking.add_argument("file", type=Path)
+    ranking.add_argument("--candidates", nargs="+", type=int, default=[40, 80])
+    ranking.add_argument("--weights", nargs="+", type=float, default=[0, 0.25, 0.5, 1])
+    ranking.add_argument("--split", choices=["sviluppo", "test"], default="sviluppo")
+    ranking.add_argument("--limit", type=int)
+    ragas = commands.add_parser("valuta-ragas", help="Giudica solo i contesti già recuperati")
+    ragas.add_argument("directory", type=Path, help="Cartella di un benchmark completo")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     settings = Settings.from_env()
@@ -91,6 +110,43 @@ def main():
         from .evaluate import evaluate
 
         print(json.dumps(evaluate(settings, args.file), ensure_ascii=False, indent=2))
+    elif args.command == "valuta-golden":
+        from .golden import benchmark
+
+        result = benchmark(
+            settings,
+            args.file,
+            split=args.split,
+            filters=args.filters,
+            verified_only=args.verified_only,
+            limit=args.limit,
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.command == "rivaluta-golden":
+        from .golden import rescore
+
+        print(
+            json.dumps(rescore(settings, args.directory, args.file), ensure_ascii=False, indent=2)
+        )
+    elif args.command == "confronta-ranking":
+        from .ranking import compare_ranking
+
+        results = [
+            compare_ranking(
+                settings,
+                args.file,
+                candidates=n,
+                weights=args.weights,
+                split=args.split,
+                limit=args.limit,
+            )
+            for n in args.candidates
+        ]
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    elif args.command == "valuta-ragas":
+        from .ragas_eval import evaluate_contexts
+
+        print(json.dumps(evaluate_contexts(args.directory), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

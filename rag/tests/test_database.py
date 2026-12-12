@@ -102,3 +102,20 @@ def test_incomplete_build_does_not_replace_active(database):
     with pytest.raises(ValueError, match="incompleta"):
         database.activate("incomplete", 3, 3)
     assert database.active()["id"] == previous
+
+
+def test_candidate_export_preserves_results_and_filters(database):
+    embeddings = FakeEmbeddings()
+    index(Settings(), bundle(), embeddings, database)
+    retriever = Retriever(Settings(), database, embeddings)
+    filters = Filters(product="Velaria Auto", edition="2024")
+    baseline = retriever.search("Franchigia", filters, limit=1)
+    exported = retriever.search("Franchigia", filters, limit=1, include_candidates=True)
+    assert baseline["hits"] == exported["hits"]
+    assert "candidates" not in baseline
+    assert set(exported["candidates"]) == {"question", "content", "text"}
+    candidates = [row for rows in exported["candidates"].values() for row in rows]
+    assert candidates
+    assert {row["id"] for row in candidates} == {"0"}
+    assert all("search_text" not in row for row in candidates)
+    assert all(row["metadata"]["edition"] == "2024" for row in candidates)

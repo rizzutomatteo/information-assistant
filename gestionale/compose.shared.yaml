@@ -1,0 +1,5 @@
+# Riusa l'istanza PostgreSQL del progetto RAG, in un database dedicato.
+networks:
+  default:
+    external: true
+    name: ${GESTIONALE_SHARED_NETWORK:-velaria-rag_default}
