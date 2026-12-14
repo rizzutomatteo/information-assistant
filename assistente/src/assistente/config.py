@@ -74,6 +74,13 @@ class Impostazioni:
     # La password della pagina /a (accesso/amministrazione.py); vuota: la pagina non c'è
     amministrazione_password: str = ""
     log: str = "INFO"
+    # Vuoti: restano le polizze locali della vecchia demo. Configurati: solo il gestionale.
+    gestionale_url: str = ""
+    gestionale_segreto: str = ""
+    gestionale_issuer: str = "gestionale-demo"
+    gestionale_audience: str = "gestionale-api"
+    gestionale_attesa: float = 5.0
+    voce_attiva: bool = True
 
     # --- Il canale voce (VOCE_…) ---
     chiamate_max: int = 2
@@ -151,6 +158,16 @@ class Impostazioni:
             ),
             documenti=Path(os.environ.get("ASSISTENTE_DOCUMENTI", base.documenti)),
             database=os.environ.get("ASSISTENTE_DATABASE", base.database),
+            gestionale_url=os.environ.get("ASSISTENTE_GESTIONALE_URL", "").rstrip("/"),
+            gestionale_segreto=os.environ.get("ASSISTENTE_GESTIONALE_SEGRETO", ""),
+            gestionale_issuer=os.environ.get(
+                "ASSISTENTE_GESTIONALE_ISSUER", base.gestionale_issuer
+            ),
+            gestionale_audience=os.environ.get(
+                "ASSISTENTE_GESTIONALE_AUDIENCE", base.gestionale_audience
+            ),
+            gestionale_attesa=_decimale("ASSISTENTE_GESTIONALE_ATTESA", base.gestionale_attesa),
+            voce_attiva=_vero("ASSISTENTE_VOCE_ATTIVA", base.voce_attiva),
             amministrazione_password=os.environ.get(
                 "ASSISTENTE_AMMINISTRAZIONE_PASSWORD", base.amministrazione_password
             ),

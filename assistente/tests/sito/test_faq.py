@@ -36,7 +36,7 @@ def cartella(tmp_path):
 
 def _server(cartella) -> httpx.AsyncClient:
     app = crea_app(
-        Impostazioni(documenti=cartella),
+        Impostazioni(documenti=cartella, voce_attiva=False),
         precarica=False,
         client=ClientAssistente("http://127.0.0.1:9"),
     )

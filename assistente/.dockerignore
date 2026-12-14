@@ -3,8 +3,7 @@
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
-.env
-tests/
+.env*
 tesi/
 documentazione/
 strumenti/

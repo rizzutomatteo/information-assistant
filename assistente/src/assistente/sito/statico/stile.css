@@ -538,6 +538,10 @@ a.numero:hover { background: rgb(255 255 255 / .1); }
   background: color-mix(in srgb, #16a34a 14%, transparent); color: #15803d;
 }
 @media (prefers-color-scheme: dark) { .attiva { color: #4ade80; } }
+.non-attiva {
+  background: color-mix(in srgb, #d97706 14%, transparent); color: #92400e;
+}
+@media (prefers-color-scheme: dark) { .non-attiva { color: #fbbf24; } }
 .polizza-oggetto { color: var(--tenue); font-size: .92rem; }
 .polizza-cifre {
   display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 14px 0;

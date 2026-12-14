@@ -1,0 +1,23 @@
+# Solo sito e accesso: nessun modello o dipendenza del canale voce.
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS runtime
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/src \
+    ASSISTENTE_HOST=0.0.0.0 ASSISTENTE_PORTA=8002 ASSISTENTE_VOCE_ATTIVA=false \
+    ASSISTENTE_DOCUMENTI=/app/documenti
+WORKDIR /app
+COPY requirements.txt requirements-web.txt ./
+RUN pip install --no-cache-dir -r requirements-web.txt
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install --no-deps . && useradd --uid 10003 --create-home assistente
+COPY documenti ./documenti
+USER assistente
+EXPOSE 8002
+CMD ["assistente"]
+
+FROM runtime AS test
+ENV RUFF_CACHE_DIR=/tmp/ruff PYTEST_ADDOPTS="-o cache_dir=/tmp/pytest"
+USER root
+RUN pip install --no-cache-dir pytest==9.2.0 pytest-asyncio==1.5.0 ruff==0.17.6
+COPY tests ./tests
+USER assistente
+CMD ["pytest", "-q", "tests/accesso", "tests/sito", "tests/rag", "tests/test_server.py", "tests/test_gestionale.py"]

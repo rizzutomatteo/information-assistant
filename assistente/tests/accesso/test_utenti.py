@@ -242,7 +242,7 @@ def test_limite():
 
 def _server(anagrafe: Anagrafe, password_a: str = PASSWORD_A) -> httpx.AsyncClient:
     app = crea_app(
-        Impostazioni(amministrazione_password=password_a),
+        Impostazioni(amministrazione_password=password_a, voce_attiva=False),
         precarica=False,
         client=ClientAssistente("http://127.0.0.1:9"),
         anagrafe=anagrafe,

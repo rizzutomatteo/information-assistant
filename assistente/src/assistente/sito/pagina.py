@@ -91,7 +91,17 @@ def _fai(modello: str, lingua: Lingua, radice: str = "./", **valori) -> str:
     )
 
 
-def pagina(lingua: Lingua, utente: Utente | None, google: str, registra: bool) -> str:
+def pagina(
+    lingua: Lingua,
+    utente: Utente | None,
+    google: str,
+    registra: bool,
+    *,
+    gestionale: bool = False,
+    errore_polizze: str | None = None,
+    data_gestionale: str | None = None,
+    voce_attiva: bool = True,
+) -> str:
     """La home page per chi la apre: google è il client ID per l'accesso (vuoto: niente accesso),
     registra dice se la voce delle chiamate si registra."""
     t = _TESTI[lingua]
@@ -101,6 +111,10 @@ def pagina(lingua: Lingua, utente: Utente | None, google: str, registra: bool) -
         utente=utente,
         google=google,
         registra=registra,
+        gestionale=gestionale,
+        errore_polizze=errore_polizze,
+        data_gestionale=data_gestionale,
+        voce_attiva=voce_attiva,
         testi_script={nome: getattr(t, nome) for nome in DEGLI_SCRIPT},
     )
 

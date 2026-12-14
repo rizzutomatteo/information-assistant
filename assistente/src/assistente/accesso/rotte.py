@@ -13,6 +13,8 @@ Con Google si entra come l'utente dell'anagrafe con la stessa email: la prima vo
 con i dati e le polizze di prova.
 """
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
@@ -27,6 +29,7 @@ from assistente.accesso.utenti import (
     impronta_password,
     password_giusta,
 )
+from assistente.gestionale import ClientGestionale, GestionaleNonDisponibile
 
 TENTATIVI = 5
 ATTESA = 15 * 60  # secondi
@@ -44,7 +47,11 @@ class Credenziali(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
-def router_accesso(sessioni: Sessioni, google: AccessoGoogle | None) -> APIRouter:
+def router_accesso(
+    sessioni: Sessioni,
+    google: AccessoGoogle | None,
+    gestionale: ClientGestionale | None = None,
+) -> APIRouter:
     """Senza «google» (client non configurato) si entra solo con utente e password."""
     router = APIRouter(prefix="/api")
     sbagliate = Limite(TENTATIVI, ATTESA)
@@ -107,12 +114,36 @@ def router_accesso(sessioni: Sessioni, google: AccessoGoogle | None) -> APIRoute
     @router.post("/polizze", status_code=201)
     async def aggiungi_polizza(corpo: PolizzaDati, richiesta: Request):
         utente = await chi_e_entrato(richiesta)
+        if gestionale:
+            raise HTTPException(403, "Le polizze sono gestite dall'agenzia.")
         return {"id": await anagrafe.aggiungi_polizza(utente.id, corpo.polizza())}
 
     @router.delete("/polizze/{id_polizza}", status_code=204)
     async def togli_polizza(id_polizza: int, richiesta: Request):
         utente = await chi_e_entrato(richiesta)
+        if gestionale:
+            raise HTTPException(403, "Le polizze sono gestite dall'agenzia.")
         if not await anagrafe.togli_polizza(utente.id, id_polizza):
             raise HTTPException(404, "Polizza non trovata.")
+
+    @router.get("/polizze")
+    async def elenco_polizze(richiesta: Request, risposta: Response):
+        utente = await chi_e_entrato(richiesta)
+        risposta.headers["Cache-Control"] = "private, no-store"
+        if gestionale is None:
+            polizze, meta, fonte = utente.polizze, None, "demo_locale"
+        else:
+            if not utente.cliente_gestionale:
+                raise HTTPException(409, "L'account non è ancora associato a un cliente.")
+            try:
+                prodotti = await gestionale.polizze(utente.cliente_gestionale)
+            except GestionaleNonDisponibile:
+                raise HTTPException(503, "Polizze temporaneamente non disponibili.") from None
+            polizze, meta, fonte = prodotti.polizze, prodotti.meta, "gestionale"
+        return {
+            "fonte": fonte,
+            "meta": meta,
+            "polizze": [asdict(p) | {"premio": str(p.premio)} for p in polizze],
+        }
 
     return router

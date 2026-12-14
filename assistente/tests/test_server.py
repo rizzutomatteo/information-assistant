@@ -81,7 +81,11 @@ def _server(
         http = httpx.AsyncClient(transport=httpx.MockTransport(_google_finto))
         accesso = AccessoGoogle(CLIENT_ID, CLIENT_SECRET, chiavi=ChiaviFinte(), http=http)
     app = crea_app(
-        Impostazioni(), precarica=False, client=client, google=accesso, anagrafe=anagrafe
+        Impostazioni(voce_attiva=False),
+        precarica=False,
+        client=client,
+        google=accesso,
+        anagrafe=anagrafe,
     )
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://voce")
 

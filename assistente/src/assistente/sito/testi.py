@@ -76,6 +76,18 @@ TESTI: dict[str, Testo] = {
     "polizze": Testo("Le tue polizze", "Your policies"),
     "polizza_n": Testo("Polizza n.", "Policy no."),
     "polizza_attiva": Testo("Attiva", "Active"),
+    "polizza_scaduta": Testo("Scaduta", "Expired"),
+    "polizza_sospesa": Testo("Sospesa per mancato pagamento", "Suspended for non-payment"),
+    "polizza_edizione": Testo("Edizione", "Edition"),
+    "gestionale_riferimento": Testo("Dati del gestionale al", "Agency data as of"),
+    "gestionale_non_associato": Testo(
+        "Il tuo account non è ancora associato a un cliente dell'agenzia. Contatta l'agenzia.",
+        "Your account is not linked to an agency customer yet. Please contact the agency.",
+    ),
+    "gestionale_non_disponibile": Testo(
+        "Le tue polizze non sono disponibili al momento. Riprova tra poco.",
+        "Your policies are temporarily unavailable. Please try again shortly.",
+    ),
     "polizza_scadenza": Testo("Scadenza", "Expiry date"),
     "polizza_premio": Testo("Premio annuo", "Annual premium"),
     "polizza_garanzie": Testo("Garanzie", "Cover"),

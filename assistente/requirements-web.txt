@@ -1,0 +1,11 @@
+# Le versioni comuni restano quelle provate del server completo; nessun modello vocale.
+-c requirements.txt
+fastapi
+uvicorn
+httpx
+jinja2
+markdown
+loguru
+PyJWT[crypto]
+psycopg[binary,pool]
+python-dotenv

@@ -13,6 +13,7 @@ password: serve alle prove al telefono.
 Le password non si salvano: si salva la loro impronta scrypt, con un sale diverso per ognuna.
 """
 
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -59,6 +60,16 @@ class Polizza:
     premio: Decimal  # all'anno, in euro
     garanzie: tuple[str, ...]
     id: int = 0
+    stato: str = "attiva"
+    edizione: str | None = None
+
+    @property
+    def stato_chiave(self) -> str:
+        return {
+            "attiva": "polizza_attiva",
+            "scaduta": "polizza_scaduta",
+            "sospesa per mancato pagamento": "polizza_sospesa",
+        }[self.stato]
 
     @property
     def tipo(self) -> str:
@@ -87,10 +98,15 @@ class Utente:
     telefono: str
     indirizzo: str
     polizze: tuple[Polizza, ...]
+    cliente_gestionale: str | None = None
 
     def profilo(self) -> dict:
         """I dati da dare alla pagina dopo l'accesso."""
-        return {k: v for k, v in asdict(self).items() if k not in ("id", "polizze")}
+        return {
+            k: v
+            for k, v in asdict(self).items()
+            if k not in ("id", "polizze", "cliente_gestionale")
+        }
 
     def nel_json(self) -> dict:
         """L'utente nel formato del JSON di /a, senza password: per modificarlo a mano."""
@@ -105,7 +121,7 @@ class Utente:
             }
             for p in self.polizze
         ]
-        return self.profilo() | {"polizze": polizze}
+        return self.profilo() | {"polizze": polizze, "cliente_gestionale": self.cliente_gestionale}
 
     @property
     def nome_completo(self) -> str:
@@ -234,6 +250,8 @@ class UtenteDati(BaseModel):
     # Se manca, se ne sceglie uno libero
     pin_telefono: str | None = Field(default=None, pattern=r"^\d{6}$")
     polizze: list[PolizzaDati] = Field(default_factory=list, max_length=50)
+    # Solo amministrazione: mai accettato dalla registrazione pubblica.
+    cliente_gestionale: str | None = Field(default=None, pattern=r"^cli-\d{2}$")
 
 
 class ModificaUtente(UtenteDati):
@@ -312,6 +330,8 @@ CREATE TABLE IF NOT EXISTS polizze (
     garanzie TEXT[] NOT NULL
 );
 CREATE INDEX IF NOT EXISTS polizze_utente ON polizze (utente_id);
+ALTER TABLE utenti ADD COLUMN IF NOT EXISTS cliente_gestionale TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS utenti_cliente_gestionale ON utenti (cliente_gestionale);
 """
 # Il numero del blocco che tiene una sola copia del sito alla volta a preparare le tabelle
 BLOCCO_TABELLE = 20261125
@@ -428,6 +448,39 @@ class Anagrafe:
         async with self._pool.connection() as c:
             return await self._polizza(c, id_utente, polizza)
 
+    async def prepara_demo_gestionale(self, password: str) -> int:
+        """Solo CLI locale: crea sei account associati, senza sovrascrivere account esistenti.
+
+        Un nome occupato con un'altra associazione ferma l'intera transazione. Ripetere il
+        comando non cambia password, dati o sessioni degli account già preparati.
+        """
+        impronta = await asyncio.to_thread(impronta_password, password)
+        creati = 0
+        async with self._pool.connection() as c:
+            await c.execute("SELECT pg_advisory_xact_lock(%s)", (BLOCCO_TABELLE,))
+            for numero in range(1, 7):
+                nome, cliente = f"cliente{numero:02d}", f"cli-{numero:02d}"
+                vecchio = await self._uno(c, "utente = %s", nome)
+                if vecchio:
+                    if vecchio.cliente_gestionale != cliente:
+                        raise Conflitto("utente", f"{nome}: account già presente, non associato")
+                    continue
+                await self._libero(c, "cliente_gestionale", cliente, None)
+                await self._nuovo(
+                    c,
+                    nome,
+                    "",
+                    impronta,
+                    await self._pin_libero(c),
+                    f"Cliente {numero:02d}",
+                    "Demo",
+                    [],
+                    SENZA_DATI,
+                    cliente_gestionale=cliente,
+                )
+                creati += 1
+        return creati
+
     async def togli_polizza(self, id_utente: int, id_polizza: int) -> bool:
         async with self._pool.connection() as c:
             cursore = await c.execute(
@@ -447,6 +500,8 @@ class Anagrafe:
                 await self._libero(c, "pin", pin, id_vecchio)
                 if u.email:
                     await self._libero(c, "email", u.email, id_vecchio)
+                if u.cliente_gestionale:
+                    await self._libero(c, "cliente_gestionale", u.cliente_gestionale, id_vecchio)
                 if vecchio:
                     await c.execute("DELETE FROM utenti WHERE id = %s", (id_vecchio,))
                     sostituiti += 1
@@ -466,6 +521,7 @@ class Anagrafe:
                         "telefono": u.telefono,
                         "indirizzo": u.indirizzo,
                     },
+                    cliente_gestionale=u.cliente_gestionale,
                 )
         return creati, sostituiti
 
@@ -483,10 +539,12 @@ class Anagrafe:
             for campo, valore in (("utente", dati.utente), ("email", dati.email), ("pin", pin)):
                 if valore:
                     await self._libero(c, campo, valore, id_utente)
+            if dati.cliente_gestionale:
+                await self._libero(c, "cliente_gestionale", dati.cliente_gestionale, id_utente)
             await c.execute(
                 "UPDATE utenti SET utente = %s, email = %s, password = COALESCE(%s, password),"
                 " pin = %s, nome = %s, cognome = %s, codice_fiscale = %s, telefono = %s,"
-                " indirizzo = %s WHERE id = %s",
+                " indirizzo = %s, cliente_gestionale = %s WHERE id = %s",
                 (
                     dati.utente or None,
                     dati.email or None,
@@ -497,6 +555,7 @@ class Anagrafe:
                     dati.codice_fiscale,
                     dati.telefono,
                     dati.indirizzo,
+                    dati.cliente_gestionale,
                     id_utente,
                 ),
             )
@@ -539,13 +598,24 @@ class Anagrafe:
                 return pin
 
     async def _nuovo(
-        self, c, nome_utente, email, impronta, pin, nome, cognome, polizze, dati=None
+        self,
+        c,
+        nome_utente,
+        email,
+        impronta,
+        pin,
+        nome,
+        cognome,
+        polizze,
+        dati=None,
+        cliente_gestionale=None,
     ) -> int:
         dati = DATI_DI_PROVA if dati is None else dati
         riga = await _una(
             c,
             "INSERT INTO utenti (utente, email, password, pin, nome, cognome, codice_fiscale,"
-            " telefono, indirizzo) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            " telefono, indirizzo, cliente_gestionale)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             nome_utente,
             email or None,
             impronta,
@@ -555,6 +625,7 @@ class Anagrafe:
             dati["codice_fiscale"],
             dati["telefono"],
             dati["indirizzo"],
+            cliente_gestionale,
         )
         for polizza in polizze:
             await self._polizza(c, riga["id"], polizza)
@@ -612,6 +683,7 @@ class Anagrafe:
                 telefono=r["telefono"],
                 indirizzo=r["indirizzo"],
                 polizze=tuple(polizze[r["id"]]),
+                cliente_gestionale=r["cliente_gestionale"],
             )
             for r in righe
         ]

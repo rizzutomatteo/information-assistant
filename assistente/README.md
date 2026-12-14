@@ -23,6 +23,117 @@ telefono ── centralino (Asterisk) ────────┴──── vo
 
 Costa zero: niente servizi a pagamento (vedi «Il canale voce»).
 
+## Portale clienti collegato al gestionale
+
+Il modulo collega l'accesso del sito a **I miei prodotti**. Le polizze provengono dalle API
+del [gestionale simulato](../gestionale/README.md): numero, prodotto, oggetto mascherato,
+stato, edizione, scadenza, premio annuale e garanzie. La pagina riporta la data dei dati:
+**24 novembre 2026**. Una polizza sospesa o scaduta mantiene lo stato della fotografia demo.
+
+```mermaid
+flowchart LR
+    C[Cliente nel browser] -->|Cookie di sessione| S[Backend sito]
+    U[(Account e associazione cliente)] --> S
+    S -->|JWT cliente di 2 minuti| G[API gestionale /v1/me/polizze]
+    G --> D[(gestionale_demo)]
+    G -->|Polizze del solo cliente| S
+    S --> P[I miei prodotti]
+```
+
+Il database degli account conserva un'associazione univoca `cliente_gestionale` (`cli-01` …
+`cli-06`). Solo il bootstrap locale o l'amministrazione possono impostarla: la registrazione
+pubblica non accetta questo campo. Username, email, parametri del browser e testo della chat
+non determinano il cliente. La sessione rilegge l'account dal database a ogni richiesta.
+Il backend firma un token con ruolo `cliente` e scope `polizze:read`; usa soltanto gli
+endpoint `/v1/me`, che verificano nuovamente il proprietario. Segreto e JWT restano sul server.
+Questo è il meccanismo di autenticazione della **demo locale**, non un'integrazione con un IdP
+di produzione.
+
+Con il gestionale configurato, il cliente non può aggiungere o eliminare polizze dal sito:
+i pulsanti sono assenti e le API di modifica restituiscono `403`. Se l'account non è associato
+compare un messaggio dedicato; se il gestionale non risponde compare un'indisponibilità.
+Non vengono mostrate polizze locali come ripiego. Senza configurazione del gestionale resta
+disponibile la precedente demo con polizze locali.
+
+### Avvio locale leggero
+
+Eseguire **dalla radice del repository**, con PostgreSQL del RAG e gestionale già avviati e
+popolati, e `GESTIONALE_DEMO_AUTH=true` in `gestionale/.env` (vedi la sua guida):
+
+```bash
+python3 assistente/scripts/init_gestionale_env.py
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml build sito
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml run --rm prepara
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml up -d sito
+```
+
+Aprire <http://localhost:8002>, premere **Accedi** e usare gli account sotto.
+La password demo comune è **`VelariaDemo2026!`** (personalizzabile con
+`ASSISTENTE_DEMO_PASSWORD` quando si preparano gli account).
+
+| Account sito | Cliente gestionale | Polizze attese |
+|---|---|---|
+| `cliente01` | `cli-01` | 1: `VA-2025-001101` |
+| `cliente02` | `cli-02` | 3: Auto, Casa e Moto |
+| `cliente03` | `cli-03` | 1: Auto sospesa |
+| `cliente04` | `cli-04` | 1: Casa |
+| `cliente05` | `cli-05` | 1: Vita, senza edizione |
+| `cliente06` | `cli-06` | 2: Viaggi scaduta e Mutuo |
+
+`Dockerfile.web` non installa né scarica modelli vocali; `ASSISTENTE_VOCE_ATTIVA=false`
+esclude il canale voce e il pulsante microfono. Il Compose aggiunge il solo container del sito,
+con limite di memoria 256 MB; riusa rete e PostgreSQL esistenti, creando il database e ruolo
+dedicati `assistente_demo`. Il comando `prepara` riceve le credenziali amministrative solo per
+questo bootstrap (predefinite per il PostgreSQL locale del RAG, sostituibili con
+`ASSISTENTE_ADMIN_DATABASE`). Il server HTTP riceve soltanto il ruolo del proprio database.
+Non modifica dati o ruoli di `rag` e `gestionale_demo`.
+
+La configurazione `.env.gestionale.local` è ignorata da Git e Docker, con permessi `0600`:
+contiene la password casuale del database del portale e il segreto condiviso del gestionale.
+Lo script di configurazione non sovrascrive un file esistente. `prepara` è ripetibile: non
+reimposta password o account esistenti e si ferma se trova un nome demo associato diversamente.
+Gli account restano dopo lo stop o la ricreazione del container; le sessioni in memoria richiedono
+un nuovo accesso dopo il riavvio del sito.
+
+Per associare altri account già verificati, configurare `ASSISTENTE_AMMINISTRAZIONE_PASSWORD`
+nel file locale e usare `/a`: nel JSON dell'account impostare `"cliente_gestionale": "cli-01"`.
+Un cliente può essere associato a un solo account; `null` elimina l'associazione. Non usare
+email segnaposto o dati dichiarati dal visitatore per decidere l'associazione.
+
+Questo avvio prova il modulo prodotti. Chat/RAG, strumenti LLM, email, calendario e interfaccia
+operatore richiedono ancora i rispettivi collegamenti; qui non vengono avviati.
+
+### Verifiche ripetibili
+
+```bash
+# Login reale, prodotti, stati, edizioni, premi e isolamento sui sei clienti; logout invalidato.
+python3 assistente/scripts/prova_gestionale.py
+
+# Suite automatica: account, migrazione, API del sito, client gestionale, pagine e chat.
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml build test
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml run --rm test
+
+# Ferma soltanto il portale; database e altri servizi restano disponibili.
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml stop sito
+```
+
+`GET /api/polizze` restituisce le polizze dell'account autenticato, con `fonte`, `meta` e importi
+decimali come stringhe: `401` senza sessione, `409` per account non associato, `503` se il
+gestionale è indisponibile o restituisce dati incoerenti. Il client interroga l'elenco e poi il
+dettaglio delle sole polizze elencate, per ottenere premio e garanzie; l'intera lettura ha un
+limite configurabile di 5 secondi, senza risultati parziali. Nessun parametro seleziona il cliente.
+Le risposte dell'endpoint usano `Cache-Control: private, no-store`.
+
+I test PostgreSQL creano e rimuovono schemi temporanei nel database del portale, preservando gli
+account demo. La suite del canale voce richiede l'immagine completa e non è inclusa qui.
+Lo script HTTP inoltra esplicitamente il cookie `Secure` nel test locale: verifica il backend,
+mentre la prova interattiva va eseguita nel browser su `localhost` o in HTTPS.
+
+Validazione iniziale del modulo: **134 test passati**, controlli Ruff superati e prova HTTP sui
+Docker reali completata per **6 clienti e 9 polizze**, inclusi isolamento, stati, edizioni, premi
+e invalidazione della sessione dopo il logout. La verifica grafica interattiva non è stata
+eseguita: il browser integrato non era disponibile nella sessione di sviluppo.
+
 ## Con Docker
 
 Serve solo Docker (con Compose). Dalla cartella del progetto:

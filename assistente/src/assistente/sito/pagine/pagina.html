@@ -51,9 +51,11 @@
         <div class="polizze">
           <div class="polizze-testa">
             <h3>{{ t.polizze }}</h3>
+            {% if not gestionale %}
             <button class="bottone bottone-piccolo bottone-secondario" type="button" data-nuova-polizza>
               <svg class="icona" aria-hidden="true"><use href="#i-piu"/></svg><span>{{ t.aggiungi_polizza }}</span>
             </button>
+            {% endif %}
           </div>
           <div id="polizze" class="polizze-elenco">
             {% for polizza in utente.polizze %}
@@ -64,9 +66,10 @@
                   <h4>{{ polizza.prodotto }}</h4>
                   <p><span>{{ t.polizza_n }}</span> <span>{{ polizza.numero }}</span></p>
                 </div>
-                <span class="attiva">{{ t.polizza_attiva }}</span>
+                <span class="attiva{% if polizza.stato != 'attiva' %} non-attiva{% endif %}">{{ t[polizza.stato_chiave] }}</span>
               </div>
               <p class="polizza-oggetto">{{ polizza.oggetto }}</p>
+              {% if polizza.edizione %}<p class="polizza-oggetto">{{ t.polizza_edizione }} {{ polizza.edizione }}</p>{% endif %}
               <dl class="polizza-cifre">
                 <div><dt>{{ t.polizza_scadenza }}</dt><dd>{{ polizza.scadenza_testo }}</dd></div>
                 <div><dt>{{ t.polizza_premio }}</dt><dd>{{ polizza.premio_testo }}</dd></div>
@@ -78,14 +81,17 @@
                 {% endfor %}
               </ul>
               {% endif %}
+              {% if not gestionale %}
               <button class="togli-polizza" type="button" data-togli-polizza="{{ polizza.id }}" data-numero="{{ polizza.numero }}">
                 <svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg><span>{{ t.togli_polizza }}</span>
               </button>
+              {% endif %}
             </article>
             {% else %}
-            <p class="polizze-vuote">{{ t.nessuna_polizza }}</p>
+            <p class="polizze-vuote"{% if errore_polizze %} role="status"{% endif %}>{{ t[errore_polizze] if errore_polizze else t.nessuna_polizza }}</p>
             {% endfor %}
           </div>
+          {% if data_gestionale %}<p class="nota-pin">{{ t.gestionale_riferimento }} {{ data_gestionale }}</p>{% endif %}
         </div>
       </div>
     </div>
@@ -347,6 +353,7 @@
 </dialog>
 
 <!-- Una polizza nuova, per chi è entrato (accesso.js) -->
+{% if not gestionale %}
 <dialog id="finestra-polizza" class="finestra" aria-labelledby="polizza-titolo">
   <form id="modulo-polizza" class="modulo-accesso campi">
     <button class="bottone-icona chiudi-finestra" type="button" data-chiudi-finestra aria-label="{{ t.chiudi }}">
@@ -375,6 +382,7 @@
     <button class="bottone" type="submit">{{ t.salva_polizza }}</button>
   </form>
 </dialog>
+{% endif %}
 
 <!-- L'assistente: la chat scritta e la chiamata a voce (assistente.js) -->
 <button id="lanciatore" class="lanciatore" type="button" aria-controls="assistente" aria-expanded="false">
@@ -411,9 +419,11 @@
   <form id="scrivi" class="scrivi">
     <label class="solo-lettori" for="domanda">{{ t.tua_domanda }}</label>
     <textarea id="domanda" rows="1" maxlength="1000" placeholder="{{ t.scrivi_domanda }}" autocomplete="off"></textarea>
+    {% if voce_attiva %}
     <button class="bottone-icona microfono" type="button" data-chiama aria-pressed="false" aria-label="{{ t.parla_assistente }}">
       <svg class="icona" aria-hidden="true"><use href="#i-microfono"/></svg>
     </button>
+    {% endif %}
     <button id="invia" class="bottone-icona invia" type="submit" aria-label="{{ t.invia }}">
       <svg class="icona" aria-hidden="true"><use href="#i-invia"/></svg>
     </button>

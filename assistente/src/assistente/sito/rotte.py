@@ -14,6 +14,7 @@ POST /api/chat    una domanda scritta → la domanda e gli eventi dell'API dell'
 
 import asyncio
 import uuid
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -25,6 +26,7 @@ from pydantic import BaseModel, Field
 from assistente.accesso.amministrazione import ESEMPIO, Amministrazione
 from assistente.accesso.sessioni import Sessioni
 from assistente.config import LINGUE, Lingua
+from assistente.gestionale import ClientGestionale, GestionaleNonDisponibile
 from assistente.rag.client import ClientAssistente, ErroreAPI, evento_sse
 from assistente.sito.documenti import Archivio
 from assistente.sito.faq import RaccoltaFaq
@@ -88,6 +90,8 @@ def router_sito(
     client: ClientAssistente,
     google: str,
     registra: bool,
+    gestionale: ClientGestionale | None = None,
+    voce_attiva: bool = True,
 ) -> APIRouter:
     """google: il client ID per «Accedi con Google» (vuoto: niente Google); registra: se la voce
     delle chiamate si registra per le prove (la pagina lo dice)."""
@@ -98,11 +102,31 @@ def router_sito(
     async def home(richiesta: Request, lingua: str | None = None):
         if lingua is not None:
             return cambia_lingua(lingua, "./")
+        utente = await sessioni.utente(sessioni.token(richiesta))
+        errore_polizze, data_gestionale = None, None
+        if gestionale and utente:
+            # Svuotare anche in caso di errore: nessuna polizza locale come ripiego.
+            polizze = ()
+            if not utente.cliente_gestionale:
+                errore_polizze = "gestionale_non_associato"
+            else:
+                try:
+                    prodotti = await gestionale.polizze(utente.cliente_gestionale)
+                    polizze = prodotti.polizze
+                    data_gestionale = prodotti.meta.data_riferimento.strftime("%d/%m/%Y")
+                except GestionaleNonDisponibile:
+                    errore_polizze = "gestionale_non_disponibile"
+                    logger.warning("Polizze: gestionale temporaneamente non disponibile")
+            utente = replace(utente, polizze=polizze)
         html = pagina(
             lingua_scelta(richiesta),
-            await sessioni.utente(sessioni.token(richiesta)),
+            utente,
             google,
             registra=registra,
+            gestionale=gestionale is not None,
+            errore_polizze=errore_polizze,
+            data_gestionale=data_gestionale,
+            voce_attiva=voce_attiva,
         )
         return HTMLResponse(html, headers=SOLO_PER_TE)
 

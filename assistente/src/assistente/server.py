@@ -22,11 +22,11 @@ from assistente.accesso.rotte import router_accesso
 from assistente.accesso.sessioni import Sessioni
 from assistente.accesso.utenti import Anagrafe
 from assistente.config import Impostazioni
+from assistente.gestionale import ClientGestionale
 from assistente.rag.client import ClientAssistente
 from assistente.sito.documenti import Archivio
 from assistente.sito.faq import RaccoltaFaq
 from assistente.sito.rotte import STATICO, FileStatici, router_sito
-from assistente.voce.canale import CanaleVoce
 from assistente.voce.turn import TurnCloudflare
 
 
@@ -37,6 +37,7 @@ def crea_app(
     google: AccessoGoogle | None = None,
     turn: TurnCloudflare | None = None,
     anagrafe: Anagrafe | None = None,
+    gestionale: ClientGestionale | None = None,
 ) -> FastAPI:
     """precarica: se caricare i modelli della voce all'avvio (i test non li caricano).
     anagrafe: già aperta, per i test; altrimenti si apre all'avvio con ASSISTENTE_DATABASE."""
@@ -47,19 +48,31 @@ def crea_app(
     if google is None and imp.google_client_id and imp.google_client_secret:
         google = AccessoGoogle(imp.google_client_id, imp.google_client_secret)
     amministrazione = Amministrazione(imp.amministrazione_password)
-    voce = CanaleVoce(imp, client, sessioni, turn, precarica)
+    if gestionale is None and (imp.gestionale_url or imp.gestionale_segreto):
+        gestionale = ClientGestionale(imp)
+    voce = None
+    if imp.voce_attiva:
+        from assistente.voce.canale import CanaleVoce
+
+        voce = CanaleVoce(imp, client, sessioni, turn, precarica)
 
     @asynccontextmanager
     async def ciclo_di_vita(_app: FastAPI):
         # Senza database il server non parte: meglio subito che al primo accesso
         await anagrafe.apri()
-        await voce.avvia()
-        yield
-        await voce.chiudi()
-        await client.chiudi()
-        if google:
-            await google.chiudi()
-        await anagrafe.chiudi()
+        try:
+            if voce:
+                await voce.avvia()
+            yield
+        finally:
+            if voce:
+                await voce.chiudi()
+            if gestionale:
+                await gestionale.chiudi()
+            await client.chiudi()
+            if google:
+                await google.chiudi()
+            await anagrafe.chiudi()
 
     app = FastAPI(title="Assistente assicurativo", lifespan=ciclo_di_vita)
     app.mount("/statico", FileStatici(directory=STATICO), name="statico")
@@ -71,16 +84,23 @@ def crea_app(
             amministrazione,
             client,
             google.client_id if google else "",
-            registra=voce.registro is not None,
+            registra=voce is not None and voce.registro is not None,
+            gestionale=gestionale,
+            voce_attiva=imp.voce_attiva,
         )
     )
-    app.include_router(router_accesso(sessioni, google))
+    app.include_router(router_accesso(sessioni, google, gestionale))
     app.include_router(router_amministrazione(amministrazione, anagrafe))
-    app.include_router(voce.router)
+    if voce:
+        app.include_router(voce.router)
 
     @app.get("/salute")
     async def salute():
-        return {"ok": True, "chiamate": voce.linee.attive, "massimo": voce.linee.massimo}
+        return {
+            "ok": True,
+            "chiamate": voce.linee.attive if voce else 0,
+            "massimo": voce.linee.massimo if voce else 0,
+        }
 
     return app
 

@@ -1,0 +1,64 @@
+# Demo del solo collegamento sito → gestionale, sull'istanza PostgreSQL già accesa.
+# Vedi README: generare .env.gestionale.local, eseguire «prepara», poi «up -d sito».
+name: velaria-portale
+
+x-runtime: &runtime
+  image: velaria-portale:0.1
+  build:
+    context: .
+    dockerfile: Dockerfile.web
+    target: runtime
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+
+x-environment: &environment
+  ASSISTENTE_DATABASE: ${ASSISTENTE_DATABASE:?Generare .env.gestionale.local}
+  ASSISTENTE_GESTIONALE_URL: ${ASSISTENTE_GESTIONALE_URL:?Configurare il gestionale}
+  ASSISTENTE_GESTIONALE_SEGRETO: ${ASSISTENTE_GESTIONALE_SEGRETO:?Configurare il segreto}
+  ASSISTENTE_GESTIONALE_ISSUER: ${ASSISTENTE_GESTIONALE_ISSUER:-gestionale-demo}
+  ASSISTENTE_GESTIONALE_AUDIENCE: ${ASSISTENTE_GESTIONALE_AUDIENCE:-gestionale-api}
+  ASSISTENTE_API_URL: ${ASSISTENTE_API_URL:-http://127.0.0.1:8001}
+  ASSISTENTE_AMMINISTRAZIONE_PASSWORD: ${ASSISTENTE_AMMINISTRAZIONE_PASSWORD:-}
+
+services:
+  sito:
+    <<: *runtime
+    environment: *environment
+    ports: ["127.0.0.1:${PORTALE_PORTA:-8002}:8002"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/salute', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  prepara:
+    <<: *runtime
+    profiles: [tools]
+    environment:
+      <<: *environment
+      # Solo questo comando riceve l'accesso amministrativo al PostgreSQL locale del RAG.
+      ASSISTENTE_ADMIN_DATABASE: ${ASSISTENTE_ADMIN_DATABASE:-postgresql://rag:rag@database:5432/postgres}
+      ASSISTENTE_DEMO_PASSWORD: ${ASSISTENTE_DEMO_PASSWORD:-VelariaDemo2026!}
+    command: ["python", "-m", "assistente.accesso.demo_gestionale"]
+
+  test:
+    <<: *runtime
+    image: velaria-portale-test:0.1
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      target: test
+    profiles: [test]
+    environment:
+      # Ogni test usa uno schema temporaneo, eliminato alla fine; nessun reset dei dati demo.
+      ASSISTENTE_DATABASE_PROVE: ${ASSISTENTE_DATABASE:?Generare .env.gestionale.local}
+
+networks:
+  default:
+    external: true
+    name: ${PORTALE_SHARED_NETWORK:-velaria-rag_default}

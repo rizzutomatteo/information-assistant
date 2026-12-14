@@ -175,7 +175,7 @@
   });
 
   // Una polizza nuova: la salva il server, poi si riprende l'area
-  moduloPolizza.addEventListener("submit", async (e) => {
+  moduloPolizza?.addEventListener("submit", async (e) => {
     e.preventDefault();
     errorePolizza.hidden = true;
     const dati = Object.fromEntries(new FormData(moduloPolizza));
@@ -201,7 +201,7 @@
   }
 
   // Chiusura delle finestre: il pulsante con la croce, o un clic fuori (sullo sfondo)
-  for (const f of [finestra, finestraPolizza]) {
+  for (const f of [finestra, finestraPolizza].filter(Boolean)) {
     f.addEventListener("click", (e) => {
       if (e.target === f || e.target.closest("[data-chiudi-finestra]")) f.close();
     });

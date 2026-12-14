@@ -2,12 +2,13 @@
 
 Servizio indipendente in FastAPI e PostgreSQL, con API JSON di lettura per clienti e operatori. Usa i
 clienti fittizi del golden set: **6 clienti, 9 polizze, 26 garanzie, 26 rate e 3 sinistri**.
-Le API sono il blocco da revisionare insieme prima del collegamento al sito e all'LLM.
+Il sito può già leggerne le polizze in “I miei prodotti”; il collegamento al contesto LLM è
+ancora da implementare. [Portale clienti: avvio e test](../assistente/README.md#portale-clienti-collegato-al-gestionale).
 
 ## Decisioni concordate
 
 - Database `gestionale_demo` e ruoli dedicati sulla PostgreSQL esistente.
-- Accessi di prova dei sei clienti; integrazione con il login del sito nel passaggio successivo.
+- Accessi di prova dei sei clienti e associazione agli account del sito, gestita dal backend.
 - Ruolo applicativo **operatore**, il “super user”: consulta tutti i clienti e le loro polizze.
 - Avvio autonomo opzionale, utile per i test.
 - Fotografia dei dati al **24 novembre 2026**, come nel golden set. Stati e scadenze non
@@ -235,7 +236,13 @@ o date. `database.py` filtra ogni lettura per proprietario e usa query parametri
 `migrations/002_operatori.sql` aggiunge abilitazioni e registro; `auth.py` verifica ruolo
 e scope, mentre le abilitazioni e la revoca sono controllate sul database a ogni richiesta.
 
-Il futuro collegamento all'assistente seguirà questo percorso:
+Il modulo prodotti usa già `assistente/gestionale.py`: dall'associazione persistente dell'account
+il backend genera un JWT cliente di due minuti, legge `/v1/me/polizze` e i relativi dettagli.
+Il browser non riceve il JWT né può scegliere il cliente. Il database `assistente_demo` mantiene
+account e associazioni separati dai dati assicurativi; nessuna modifica alle API del gestionale.
+Account non associato, elenco vuoto e API indisponibile sono gestiti come casi distinti.
+
+Il futuro collegamento al contesto dell'assistente seguirà questo percorso:
 
 ```mermaid
 flowchart LR
@@ -250,6 +257,6 @@ flowchart LR
 ```
 
 Da revisionare nel prossimo blocco: campi necessari al modello, associazioni fra polizze ed
-edizioni dei documenti, collegamento dell'identità del sito al cliente e adattatore per le
+edizioni dei documenti, autenticazione del back office e adattatore per le
 chiamate agli strumenti. I dati personali restano interrogati dal gestionale: non vengono
 aggiunti alla knowledge base documentale.

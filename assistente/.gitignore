@@ -17,6 +17,7 @@ voce/registrazioni/
 dati/
 
 .env
+.env.*.local
 
 # Fuori dal repository: la tesi, e la cartella del Drive del gruppo (due file hanno i nomi reali)
 tesi/
