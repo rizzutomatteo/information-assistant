@@ -247,3 +247,17 @@ async def test_la_chat_passa_l_accesso_all_api(anagrafe):
         await server.post("/api/accesso", json=_accesso())
         dentro = await _chat(server, "Voglio fare l'accesso")
         assert dentro[-1].dati["testo"] == TESTI_API["it"]["gia_dentro"]
+
+
+@pytest.mark.parametrize("url", ["", "http://localhost:8005"])
+async def test_area_operatore_si_abilita_solo_con_configurazione(url):
+    app = crea_app(Impostazioni(voce_attiva=False, backoffice_url=url), precarica=False)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://sito"
+    ) as server:
+        r = await server.get("/operatore", follow_redirects=False)
+        assert r.status_code == (303 if url else 404)
+        if url:
+            assert r.headers["location"] == url
+        pagina = (await server.get("/")).text
+        assert ('href="operatore"' in pagina) is bool(url)

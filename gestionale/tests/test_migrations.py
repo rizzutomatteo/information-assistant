@@ -3,6 +3,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import psycopg
+import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
@@ -36,9 +37,34 @@ def test_upgrade_from_original_schema_preserves_contracts_and_identities(store, 
                 "INSERT INTO gestionale.versione_schema VALUES(1,%s)", (legacy_checksum,)
             )
         seed(db, seed_path, store["settings"].issuer)
+        # I duplicati reali non vanno corretti scegliendo arbitrariamente un proprietario.
+        with db.connect() as connection:
+            connection.execute(
+                "UPDATE gestionale.clienti SET email=CASE id WHEN 'cli-01' "
+                "THEN 'DUPLICATA@example.test' ELSE 'duplicata@example.test' END "
+                "WHERE id IN ('cli-01','cli-02')"
+            )
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            db.migrate()
+        with db.read() as connection:
+            assert [
+                r["versione"]
+                for r in connection.execute(
+                    "SELECT versione FROM gestionale.versione_schema"
+                ).fetchall()
+            ] == [1]
+            assert (
+                connection.execute(
+                    "SELECT email FROM gestionale.clienti WHERE id='cli-01'"
+                ).fetchone()["email"]
+                == "DUPLICATA@example.test"
+            )
+        # Simula i vecchi contatti condivisi del golden set, prima dell'unicità.
+        with db.connect() as connection:
+            connection.execute("UPDATE gestionale.clienti SET email='[EMAIL]'")
         before = db.status()
-        assert db.migrate()["versione"] == 2
-        assert db.migrate()["versione"] == 2
+        assert db.migrate()["versione"] == 4
+        assert db.migrate()["versione"] == 4
         provision(store["admin"], owner_dsn, reader_dsn)
         reader = Database(reader_dsn)
         assert reader.status() == before
@@ -47,6 +73,9 @@ def test_upgrade_from_original_schema_preserves_contracts_and_identities(store, 
             "633.80"
         )
         assert reader.operators(store["settings"].issuer) == []
+        with db.read() as connection:
+            emails = connection.execute("SELECT email FROM gestionale.clienti").fetchall()
+        assert len({r["email"] for r in emails}) == 6
     finally:
         with psycopg.connect(store["admin"], autocommit=True) as admin:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))

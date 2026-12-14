@@ -92,6 +92,7 @@ def router_sito(
     registra: bool,
     gestionale: ClientGestionale | None = None,
     voce_attiva: bool = True,
+    backoffice_url: str = "",
 ) -> APIRouter:
     """google: il client ID per «Accedi con Google» (vuoto: niente Google); registra: se la voce
     delle chiamate si registra per le prove (la pagina lo dice)."""
@@ -127,6 +128,7 @@ def router_sito(
             errore_polizze=errore_polizze,
             data_gestionale=data_gestionale,
             voce_attiva=voce_attiva,
+            backoffice=bool(backoffice_url),
         )
         return HTMLResponse(html, headers=SOLO_PER_TE)
 

@@ -101,7 +101,10 @@ Un cliente può essere associato a un solo account; `null` elimina l'associazion
 email segnaposto o dati dichiarati dal visitatore per decidere l'associazione.
 
 Questo avvio prova il modulo prodotti. Chat/RAG, strumenti LLM, email, calendario e interfaccia
-operatore richiedono ancora i rispettivi collegamenti; qui non vengono avviati.
+operatore non vengono avviati da questo Compose. Per il back office integrato, usare
+[`python3 backoffice/avvia.py avvia`](../backoffice/README.md) dalla radice: il comando abilita
+anche il collegamento **Area operatore** nel sito (`ASSISTENTE_BACKOFFICE_URL`). Il back office
+ha un accesso dedicato e verifica l'abilitazione dell'operatore nel gestionale.
 
 ### Verifiche ripetibili
 

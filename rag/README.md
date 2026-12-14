@@ -114,7 +114,29 @@ semantico: non raddoppiano il peso rispetto a un chunk documentale.
 Senza chiavi il backend restituisce **estratti originali**, presentandoli come tali. Per la
 sintesi, copiare `.env.example` in `.env` e configurare `RAG_LLM_KEY`, `RAG_LLM_URL`,
 `RAG_LLM_MODEL`. Avviare Compose da `rag/`, oppure passare `--env-file rag/.env`.
-Il default configurato è Groq con `openai/gpt-oss-120b` e API Chat Completions.
+Il provider predefinito è **Gemini**, tramite il suo endpoint compatibile con Chat Completions:
+`https://generativelanguage.googleapis.com/v1beta/openai`.
+Il modello predefinito è `gemini-3.5-flash-lite`, come nel back office.
+[Compatibilità ufficiale Gemini](https://ai.google.dev/gemini-api/docs/openai).
+
+Per usare una sola chiave, compilare `GEMINI_API_KEY` e, facoltativamente, `GEMINI_MODELLO`
+in `segreti_velaria/google.txt`. Lasciare vuoti `RAG_LLM_KEY` e `RAG_LLM_MODEL` nello stesso file:
+il RAG eredita i valori Gemini. Questi due campi hanno priorità quando si desiderano impostazioni
+distinte per la chat. I segnaposto fittizi vengono ignorati e non abilitano chiamate LLM.
+
+Dalla radice, la configurazione condivisa si passa a Compose con:
+
+```bash
+docker compose --env-file rag/.env --env-file segreti_velaria/google.txt -f rag/compose.yaml up -d --build api
+```
+
+L'ordine dei file dà precedenza alla configurazione condivisa. Compose inoltra al container
+RAG solo le variabili dichiarate per quel servizio: le credenziali OAuth Gmail/Calendar non
+vengono inoltrate. I file locali non entrano nell'immagine Docker. Con chiavi fittizie rimane
+disponibile la modalità estrattiva; la sintesi reale va verificata dopo l'inserimento della chiave.
+
+Verifica del passaggio a Gemini: 16 test mirati su configurazione, generazione, citazioni e
+contratto API superati usando HTTP simulato; nessuna chiamata a pagamento o modifica all'indice.
 
 La sintesi viene inviata dopo aver validato JSON, appartenenza delle citazioni e numeri in cifre
 presenti nelle fonti citate. Questi controlli non verificano da soli ogni affermazione. La

@@ -86,7 +86,7 @@ def test_operator_can_list_and_search_every_customer(client, populated):
 
 
 @pytest.mark.parametrize(
-    "params", [{"limite": 0}, {"limite": 101}, {"offset": -1}, {"q": "x" * 121}]
+    "params", [{"limite": 0}, {"limite": 101}, {"offset": -1}, {"q": "x" * 255}]
 )
 def test_search_bounds(client, populated, params):
     assert (
@@ -143,7 +143,9 @@ def test_nonexistent_customer_vs_customer_without_policies(client, populated):
     assert client.get("/v1/clienti/non-esiste/polizze", headers=auth).status_code == 404
     with populated["owner"].connect() as connection:
         connection.execute(
-            "INSERT INTO gestionale.clienti VALUES('cli-empty','Nome','Cognome','','')"
+            "INSERT INTO gestionale.clienti (id,nome,cognome,email,telefono) "
+            "VALUES('cli-empty','Nome','Cognome',"
+            "'vuoto@clienti.velaria.example','')"
         )
     assert client.get("/v1/clienti/cli-empty/polizze", headers=auth).json()["polizze"] == []
 

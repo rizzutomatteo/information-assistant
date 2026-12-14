@@ -1,4 +1,4 @@
-"""API di sola lettura per il futuro adattatore dell'assistente."""
+"""Letture per l'assistente e scritture anagrafiche riservate alla gestione operatore."""
 
 from typing import Annotated
 
@@ -9,11 +9,23 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .auth import InsufficientScope, InvalidIdentity, verify_token
 from .config import Settings
-from .database import CustomerNotFound, Database, NotFound, NotReady, OperatorDisabled
+from .database import (
+    CustomerConflict,
+    CustomerNotFound,
+    Database,
+    NotFound,
+    NotReady,
+    OperatorDisabled,
+)
 from .models import (
     ClaimsResponse,
+    CustomerInput,
+    CustomerRecordResponse,
     CustomersResponse,
+    CustomerUpdate,
     DetailResponse,
+    EmailLookup,
+    EmailMatchResponse,
     InstalmentsResponse,
     OperatorClaimsResponse,
     OperatorDetailResponse,
@@ -27,12 +39,13 @@ bearer = HTTPBearer(auto_error=False)
 
 def create_app(settings: Settings, database=None):
     db = database or Database(settings.database)
+    writer = Database(settings.anagrafica_database) if settings.anagrafica_database else None
     app = FastAPI(
         title="Gestionale assicurativo simulato",
         version="0.2.0",
         description=(
-            "API di lettura sui clienti fittizi del golden set. "
-            "Cliente: /v1/me. Operatore autorizzato: /v1/clienti. Accessi demo espliciti."
+            "Cliente: /v1/me. Operatore autorizzato: /v1/clienti. "
+            "Creazione e modifica anagrafiche: scope clienti:write e connessione dedicata."
         ),
     )
 
@@ -54,13 +67,17 @@ def create_app(settings: Settings, database=None):
     async def disabled_operator(request, error):
         return JSONResponse(status_code=403, content={"detail": "Operatore non autorizzato"})
 
+    @app.exception_handler(CustomerConflict)
+    async def conflicting_customer(request, error):
+        return JSONResponse(status_code=409, content={"detail": str(error)})
+
     @app.exception_handler(NotReady)
     @app.exception_handler(psycopg.Error)
     async def unavailable(request, error):
         # Non esporre DSN, query o dettagli dei record in risposta a un errore SQL.
         return JSONResponse(status_code=503, content={"detail": "Gestionale non disponibile"})
 
-    def identity(credentials, role):
+    def identity(credentials, role, *, manage_customers=False):
         unauthorized = HTTPException(
             status_code=401,
             detail="Accesso non valido o scaduto",
@@ -69,7 +86,9 @@ def create_app(settings: Settings, database=None):
         if credentials is None:
             raise unauthorized
         try:
-            return verify_token(settings, credentials.credentials, role=role)
+            return verify_token(
+                settings, credentials.credentials, role=role, manage_customers=manage_customers
+            )
         except InvalidIdentity:
             raise unauthorized from None
         except InsufficientScope:
@@ -93,6 +112,17 @@ def create_app(settings: Settings, database=None):
             raise HTTPException(status_code=403, detail="Operatore non autorizzato")
         return operator
 
+    def customer_manager(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ):
+        issuer, subject = identity(credentials, "operatore", manage_customers=True)
+        operator = db.operator_for_identity(issuer, subject)
+        if operator is None:
+            raise HTTPException(status_code=403, detail="Operatore non autorizzato")
+        if writer is None:
+            raise HTTPException(status_code=503, detail="Gestione anagrafica non configurata")
+        return operator
+
     def operator_access(actor, action, callback, *, customer=None, number=None):
         try:
             value = callback()
@@ -105,6 +135,7 @@ def create_app(settings: Settings, database=None):
 
     customer_dependency = Annotated[str, Depends(current_customer)]
     operator_dependency = Annotated[dict, Depends(current_operator)]
+    manager_dependency = Annotated[dict, Depends(customer_manager)]
 
     @app.get("/salute", tags=["servizio"])
     def health():
@@ -144,7 +175,9 @@ def create_app(settings: Settings, database=None):
     @app.get("/v1/clienti", response_model=CustomersResponse, tags=["operatore"])
     def customers(
         operator: operator_dependency,
-        q: Annotated[str, Query(max_length=120, description="ID, nome o numero polizza")] = "",
+        q: Annotated[
+            str, Query(max_length=254, description="ID, nome, email o numero polizza")
+        ] = "",
         limite: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
     ):
@@ -153,6 +186,35 @@ def create_app(settings: Settings, database=None):
             "cerca_clienti",
             lambda: db.customers(q, limit=limite, offset=offset),
         )
+
+    @app.post("/v1/clienti/ricerca-email", response_model=EmailMatchResponse, tags=["operatore"])
+    def customer_email(body: EmailLookup, operator: operator_dependency):
+        result = db.customer_by_email(body.email)
+        db.record_operator_access(
+            operator,
+            "cerca_cliente_email",
+            customer=result.cliente.id if result.cliente else None,
+        )
+        return result
+
+    @app.get("/v1/clienti/{cliente_id}", response_model=CustomerRecordResponse, tags=["anagrafica"])
+    def customer_record(cliente_id: str, operator: operator_dependency):
+        return operator_access(
+            operator,
+            "dettaglio_cliente",
+            lambda: db.customer_record(cliente_id),
+            customer=cliente_id,
+        )
+
+    @app.post(
+        "/v1/clienti", response_model=CustomerRecordResponse, status_code=201, tags=["anagrafica"]
+    )
+    def create_customer(body: CustomerInput, operator: manager_dependency):
+        return writer.save_customer(body, operator)
+
+    @app.put("/v1/clienti/{cliente_id}", response_model=CustomerRecordResponse, tags=["anagrafica"])
+    def update_customer(cliente_id: str, body: CustomerUpdate, operator: manager_dependency):
+        return writer.save_customer(body, operator, customer=cliente_id, revision=body.revisione)
 
     @app.get(
         "/v1/clienti/{cliente_id}/polizze",

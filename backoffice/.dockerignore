@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+dati/
+google.txt
+token_google.json
+clienti_demo.json
+gestite.json
+client_secret*.json
+.env*

@@ -14,6 +14,7 @@ import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from loguru import logger
 
 from assistente.accesso.amministrazione import Amministrazione, router_amministrazione
@@ -87,12 +88,19 @@ def crea_app(
             registra=voce is not None and voce.registro is not None,
             gestionale=gestionale,
             voce_attiva=imp.voce_attiva,
+            backoffice_url=imp.backoffice_url,
         )
     )
     app.include_router(router_accesso(sessioni, google, gestionale))
     app.include_router(router_amministrazione(amministrazione, anagrafe))
     if voce:
         app.include_router(voce.router)
+
+    if imp.backoffice_url:
+
+        @app.get("/operatore", include_in_schema=False)
+        async def area_operatore():
+            return RedirectResponse(imp.backoffice_url, status_code=303)
 
     @app.get("/salute")
     async def salute():

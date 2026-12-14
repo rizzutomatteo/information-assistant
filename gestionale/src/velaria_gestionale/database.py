@@ -9,17 +9,25 @@ from uuid import uuid4
 import psycopg
 from psycopg.rows import dict_row
 
+from .emails import normalize_email
 from .models import (
     ClaimsResponse,
+    CustomerRecordResponse,
     CustomersResponse,
     DetailResponse,
+    EmailMatchResponse,
     InstalmentsResponse,
     PoliciesResponse,
 )
 from .projections import coverage_public, extras_public, payment_public, summary
 
 SCHEMA = Path(__file__).with_name("schema.sql")
-MIGRATIONS = ((1, SCHEMA), (2, SCHEMA.parent / "migrations/002_operatori.sql"))
+MIGRATIONS = (
+    (1, SCHEMA),
+    (2, SCHEMA.parent / "migrations/002_operatori.sql"),
+    (3, SCHEMA.parent / "migrations/003_email_clienti.sql"),
+    (4, SCHEMA.parent / "migrations/004_anagrafica.sql"),
+)
 CLAIM_COLUMNS = (
     "s.numero,s.data_evento,s.aperto_il,s.garanzia,s.stato,s.descrizione,s.referente,"
     "s.telefono_referente,s.motivo,s.importo_liquidato_euro,s.liquidato_il"
@@ -39,6 +47,10 @@ class CustomerNotFound(NotFound):
 
 
 class OperatorDisabled(Exception):
+    pass
+
+
+class CustomerConflict(Exception):
     pass
 
 
@@ -175,17 +187,18 @@ class Database:
         predicate = (
             "(%s='' OR c.id ILIKE %s ESCAPE '!' "
             "OR concat_ws(' ',c.nome,c.cognome) ILIKE %s ESCAPE '!' "
+            "OR c.email ILIKE %s ESCAPE '!' "
             "OR EXISTS(SELECT 1 FROM gestionale.polizze p WHERE p.cliente_id=c.id "
             "AND p.numero ILIKE %s ESCAPE '!'))"
         )
-        parameters = (query, pattern, pattern, pattern)
+        parameters = (query, pattern, pattern, pattern, pattern)
         with self.read() as connection:
             total = connection.execute(
                 f"SELECT count(*) AS n FROM gestionale.clienti c WHERE {predicate}",
                 parameters,
             ).fetchone()["n"]
             rows = connection.execute(
-                "SELECT c.id,c.nome,c.cognome,(SELECT count(*) FROM gestionale.polizze p "
+                "SELECT c.id,c.nome,c.cognome,c.email,(SELECT count(*) FROM gestionale.polizze p "
                 "WHERE p.cliente_id=c.id) AS numero_polizze FROM gestionale.clienti c "
                 f"WHERE {predicate} ORDER BY c.id LIMIT %s OFFSET %s",
                 (*parameters, limit, offset),
@@ -198,17 +211,100 @@ class Database:
                 offset=offset,
             )
 
+    def customer_by_email(self, email):
+        email = normalize_email(email)
+        with self.read() as connection:
+            rows = connection.execute(
+                "SELECT c.id,c.nome,c.cognome,c.email,(SELECT count(*) FROM gestionale.polizze p "
+                "WHERE p.cliente_id=c.id) AS numero_polizze FROM gestionale.clienti c "
+                "WHERE lower(btrim(c.email))=%s LIMIT 2",
+                (email,),
+            ).fetchall()
+            if len(rows) > 1:
+                raise NotReady("Email duplicata: anagrafica da verificare")
+            return EmailMatchResponse(
+                meta=self.metadata(connection),
+                cliente=rows[0] if rows else None,
+            )
+
+    def set_customer_email(self, customer, email):
+        """Comando amministrativo owner; il ruolo HTTP conserva i permessi di sola lettura."""
+        email = normalize_email(email)
+        try:
+            with self.connect() as connection:
+                row = connection.execute(
+                    "UPDATE gestionale.clienti SET email=%s,revisione=revisione+1 "
+                    "WHERE id=%s RETURNING id,email",
+                    (email, customer),
+                ).fetchone()
+                if row is None:
+                    raise ValueError("Cliente non presente")
+                return row
+        except psycopg.errors.UniqueViolation:
+            raise ValueError("Email già associata a un altro cliente") from None
+
     def record_operator_access(self, actor, action, *, customer=None, number=None, status=200):
         with self.connect() as connection:
-            result = connection.execute(
-                "INSERT INTO gestionale.audit_operatori "
-                "(id,issuer,subject,operazione,cliente_id,polizza_numero,esito_http) "
-                "SELECT %s,issuer,subject,%s,%s,%s,%s FROM gestionale.operatori "
-                "WHERE issuer=%s AND subject=%s AND attivo",
-                (uuid4(), action, customer, number, status, actor["issuer"], actor["subject"]),
-            )
-            if result.rowcount != 1:
-                raise OperatorDisabled()
+            self._record_access(connection, actor, action, customer, number, status)
+
+    @staticmethod
+    def _record_access(connection, actor, action, customer, number=None, status=200):
+        result = connection.execute(
+            "INSERT INTO gestionale.audit_operatori "
+            "(id,issuer,subject,operazione,cliente_id,polizza_numero,esito_http) "
+            "SELECT %s,issuer,subject,%s,%s,%s,%s FROM gestionale.operatori "
+            "WHERE issuer=%s AND subject=%s AND attivo",
+            (uuid4(), action, customer, number, status, actor["issuer"], actor["subject"]),
+        )
+        if result.rowcount != 1:
+            raise OperatorDisabled()
+
+    def customer_record(self, customer):
+        with self.read() as connection:
+            row = connection.execute(
+                "SELECT id,nome,cognome,email,telefono,revisione "
+                "FROM gestionale.clienti WHERE id=%s",
+                (customer,),
+            ).fetchone()
+            if row is None:
+                raise CustomerNotFound()
+            return CustomerRecordResponse(meta=self.metadata(connection), cliente=row)
+
+    def save_customer(self, data, actor, *, customer=None, revision=None):
+        """Anagrafica e audit nella stessa transazione; nessuna scrittura su account o polizze."""
+        try:
+            with self.connect() as connection:
+                values = (data.nome, data.cognome, data.email, data.telefono)
+                if customer is None:
+                    customer = f"cli-{uuid4().hex}"
+                    row = connection.execute(
+                        "INSERT INTO gestionale.clienti (id,nome,cognome,email,telefono) "
+                        "VALUES(%s,%s,%s,%s,%s) RETURNING id,nome,cognome,email,telefono,revisione",
+                        (customer, *values),
+                    ).fetchone()
+                    action, status = "crea_cliente", 201
+                else:
+                    row = connection.execute(
+                        "UPDATE gestionale.clienti SET nome=%s,cognome=%s,email=%s,telefono=%s,"
+                        "revisione=revisione+1 WHERE id=%s AND revisione=%s "
+                        "RETURNING id,nome,cognome,email,telefono,revisione",
+                        (*values, customer, revision),
+                    ).fetchone()
+                    if row is None:
+                        exists = connection.execute(
+                            "SELECT 1 FROM gestionale.clienti WHERE id=%s",
+                            (customer,),
+                        ).fetchone()
+                        if not exists:
+                            raise CustomerNotFound()
+                        raise CustomerConflict(
+                            "Cliente modificato da un altro operatore: ricaricare la scheda."
+                        )
+                    action, status = "modifica_cliente", 200
+                self._record_access(connection, actor, action, customer, status=status)
+                return CustomerRecordResponse(meta=self.metadata(connection), cliente=row)
+        except psycopg.errors.UniqueViolation:
+            raise CustomerConflict("Email già associata a un altro cliente") from None
 
     def operator_audit(self, issuer, *, limit=20):
         if not 1 <= limit <= 100:

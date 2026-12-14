@@ -1,0 +1,65 @@
+name: velaria-backoffice
+
+x-runtime: &runtime
+  image: velaria-backoffice:0.1
+  build:
+    context: .
+    target: runtime
+  init: true
+  user: "${VELARIA_LOCAL_UID:-10004}:${VELARIA_LOCAL_GID:-10004}"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+
+x-environment: &environment
+  BACKOFFICE_GESTIONALE_URL: ${ASSISTENTE_GESTIONALE_URL:-http://velaria-gestionale-api-1:8004}
+  GESTIONALE_JWT_SECRET: ${ASSISTENTE_GESTIONALE_SEGRETO:?Configurare il collegamento al gestionale}
+  GESTIONALE_JWT_ISSUER: ${ASSISTENTE_GESTIONALE_ISSUER:-gestionale-demo}
+  GESTIONALE_JWT_AUDIENCE: ${ASSISTENTE_GESTIONALE_AUDIENCE:-gestionale-api}
+  BACKOFFICE_OPERATOR: ${BACKOFFICE_OPERATOR:-op-01}
+  BACKOFFICE_USER: ${BACKOFFICE_USER:-operatore}
+  BACKOFFICE_PASSWORD: ${BACKOFFICE_PASSWORD:-VelariaOperatore2026!}
+  BACKOFFICE_RAG_URL: ${BACKOFFICE_RAG_URL:-http://velaria-rag-api-1:8001}
+
+services:
+  api:
+    <<: *runtime
+    environment: *environment
+    ports: ["127.0.0.1:${BACKOFFICE_PORTA:-8005}:8005"]
+    volumes:
+      - ../segreti_velaria:/segreti:rw
+      - ./dati:/data:rw
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/salute', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  oauth:
+    <<: *runtime
+    profiles: [tools]
+    environment: *environment
+    volumes:
+      - ../segreti_velaria:/segreti:rw
+      - ./dati:/data:rw
+    ports: ["127.0.0.1:8080:8080"]
+    command: ["python", "prova_google.py", "--solo-login", "--no-browser"]
+
+  test:
+    <<: *runtime
+    image: velaria-backoffice-test:0.1
+    build:
+      context: .
+      target: test
+    profiles: [test]
+    environment:
+      VELARIA_SEGRETI: /tmp/segreti-test
+      BACKOFFICE_DATA: /tmp/dati-test
+
+networks:
+  default:
+    external: true
+    name: ${PORTALE_SHARED_NETWORK:-velaria-rag_default}

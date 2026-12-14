@@ -9,9 +9,11 @@ from psycopg.conninfo import conninfo_to_dict
 from .database import Database
 
 
-def provision(admin_dsn, owner_dsn, reader_dsn):
+def provision(admin_dsn, owner_dsn, reader_dsn, writer_dsn=None):
     owner = conninfo_to_dict(owner_dsn)
     reader = conninfo_to_dict(reader_dsn)
+    writer = conninfo_to_dict(writer_dsn) if writer_dsn else None
+    roles = [owner, reader] + ([writer] if writer else [])
     name = owner.get("dbname", "")
     if name != reader.get("dbname") or not re.fullmatch(r"gestionale_[a-z0-9_]+", name):
         raise ValueError("Usare lo stesso database dedicato gestionale_* per entrambi i ruoli")
@@ -19,7 +21,15 @@ def provision(admin_dsn, owner_dsn, reader_dsn):
         raise ValueError("Owner e API devono usare la stessa istanza PostgreSQL")
     if owner.get("user") == reader.get("user"):
         raise ValueError("Il ruolo API deve essere distinto dal proprietario")
-    for role in (owner, reader):
+    if writer and (
+        writer.get("dbname") != name
+        or any(writer.get(k) != owner.get(k) for k in ("host", "port"))
+        or writer.get("user") in (owner.get("user"), reader.get("user"))
+    ):
+        raise ValueError(
+            "Anagrafica: usare un terzo ruolo distinto sullo stesso database e istanza"
+        )
+    for role in roles:
         if not re.fullmatch(r"gestionale_[a-z0-9_]+", role.get("user", "")):
             raise ValueError("Sono ammessi solo ruoli dedicati gestionale_*")
         if not role.get("password"):
@@ -29,7 +39,7 @@ def provision(admin_dsn, owner_dsn, reader_dsn):
             raise ValueError("La connessione amministrativa deve usare un altro database")
         connection.execute("SELECT pg_advisory_lock(726493012)")
         try:
-            for role in (owner, reader):
+            for role in roles:
                 previous = connection.execute(
                     "SELECT rolsuper,rolcreatedb,rolcreaterole,rolbypassrls FROM pg_roles "
                     "WHERE rolname=%s",
@@ -66,8 +76,6 @@ def provision(admin_dsn, owner_dsn, reader_dsn):
         finally:
             connection.execute("SELECT pg_advisory_unlock(726493012)")
     # Verifica le credenziali esistenti: non ruota password di ruoli già presenti.
-    with psycopg.connect(reader_dsn, connect_timeout=5):
-        pass
     result = Database(owner_dsn).migrate()
     with psycopg.connect(owner_dsn, connect_timeout=5) as connection:
         connection.execute(
@@ -108,4 +116,36 @@ def provision(admin_dsn, owner_dsn, reader_dsn):
                 "ALTER DEFAULT PRIVILEGES IN SCHEMA gestionale GRANT SELECT ON TABLES TO {}"
             ).format(sql.Identifier(reader["user"]))
         )
+        if writer:
+            identifier = sql.Identifier(writer["user"])
+            connection.execute(
+                sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                    sql.Identifier(name),
+                    identifier,
+                )
+            )
+            connection.execute(sql.SQL("GRANT USAGE ON SCHEMA gestionale TO {}").format(identifier))
+            connection.execute(
+                sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA gestionale FROM {}").format(identifier)
+            )
+            connection.execute(
+                sql.SQL(
+                    "GRANT SELECT ON gestionale.clienti,gestionale.dataset,"
+                    "gestionale.operatori TO {}"
+                ).format(identifier)
+            )
+            connection.execute(
+                sql.SQL(
+                    "GRANT INSERT ON gestionale.clienti,gestionale.audit_operatori TO {}"
+                ).format(identifier)
+            )
+            connection.execute(
+                sql.SQL(
+                    "GRANT UPDATE(nome,cognome,email,telefono,revisione) "
+                    "ON gestionale.clienti TO {}"
+                ).format(identifier)
+            )
+    for dsn in [reader_dsn] + ([writer_dsn] if writer_dsn else []):
+        with psycopg.connect(dsn, connect_timeout=5):
+            pass
     return {"database": name, "owner": owner["user"], "lettore": reader["user"], "schema": result}

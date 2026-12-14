@@ -1,0 +1,6 @@
+# Le credenziali vengono montate all'avvio, mai copiate nelle immagini.
+segreti_velaria/
+**/.env
+**/.env.*.local
+.git/
+backoffice/dati/

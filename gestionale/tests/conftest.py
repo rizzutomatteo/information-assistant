@@ -34,6 +34,7 @@ def store(seed_path):
     suffix = uuid4().hex[:12]
     dbname = f"gestionale_test_{suffix}"
     owner_role, reader_role = f"gestionale_owner_{suffix}", f"gestionale_reader_{suffix}"
+    writer_role = f"gestionale_anagrafica_{suffix}"
     parameters = conninfo_to_dict(admin)
     owner = make_conninfo(
         **{**parameters, "dbname": dbname, "user": owner_role, "password": secrets.token_hex(24)},
@@ -41,14 +42,23 @@ def store(seed_path):
     reader = make_conninfo(
         **{**parameters, "dbname": dbname, "user": reader_role, "password": secrets.token_hex(24)},
     )
+    writer = make_conninfo(
+        **{**parameters, "dbname": dbname, "user": writer_role, "password": secrets.token_hex(24)},
+    )
     try:
-        provision(admin, owner, reader)
+        provision(admin, owner, reader, writer)
         # L'avvio ripetuto non ricrea il DB e non cambia password o dati esistenti.
-        provision(admin, owner, reader)
-        settings = Settings(database=reader, jwt_secret=secrets.token_hex(32), demo_auth=True)
+        provision(admin, owner, reader, writer)
+        settings = Settings(
+            database=reader,
+            jwt_secret=secrets.token_hex(32),
+            demo_auth=True,
+            anagrafica_database=writer,
+        )
         yield {
             "owner": Database(owner),
             "reader": Database(reader),
+            "writer": Database(writer),
             "settings": settings,
             "admin": admin,
         }
@@ -60,7 +70,7 @@ def store(seed_path):
                     sql.Identifier(dbname),
                 )
             )
-            for role in (reader_role, owner_role):
+            for role in (writer_role, reader_role, owner_role):
                 connection.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role)))
 
 

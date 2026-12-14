@@ -20,8 +20,8 @@ class Settings:
     top_k: int = 8
     min_similarity: float = 0.5
     text_weight: float = 0.25
-    llm_url: str = "https://api.groq.com/openai/v1"
-    llm_model: str = "openai/gpt-oss-120b"
+    llm_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    llm_model: str = "gemini-3.5-flash-lite"
     llm_key: str = ""
 
     @classmethod
@@ -32,11 +32,38 @@ class Settings:
             value = os.environ.get(f"RAG_{name.upper()}")
             if value is None:
                 continue
+            if name.startswith("llm_") and not value.strip():
+                continue
             original = getattr(defaults, name)
             values[name] = type(original)(value)
+        # La stessa chiave e lo stesso modello Gemini del back office, salvo override RAG.
+        values["llm_key"] = configured(os.environ.get("RAG_LLM_KEY")) or configured(
+            os.environ.get("GEMINI_API_KEY")
+        )
+        values["llm_model"] = (
+            configured(os.environ.get("RAG_LLM_MODEL"))
+            or configured(os.environ.get("GEMINI_MODELLO"))
+            or defaults.llm_model
+        )
         result = cls(**values)
         if result.dimensions != 1024:
             raise ValueError("Questa baseline richiede embedding a 1024 dimensioni")
         if result.max_tokens < 128 or result.batch_size < 1:
             raise ValueError("Servono max_tokens >= 128 e batch_size >= 1")
         return result
+
+
+def configured(value: str | None) -> str:
+    """I segnaposto dei file locali non sono credenziali utilizzabili."""
+    value = (value or "").strip()
+    if any(
+        marker in value.upper()
+        for marker in (
+            "FITTIZIO",
+            "FITTIZIA",
+            "DA_SOSTITUIRE",
+            "PLACEHOLDER",
+        )
+    ):
+        return ""
+    return value

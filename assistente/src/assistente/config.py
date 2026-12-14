@@ -81,6 +81,7 @@ class Impostazioni:
     gestionale_audience: str = "gestionale-api"
     gestionale_attesa: float = 5.0
     voce_attiva: bool = True
+    backoffice_url: str = ""
 
     # --- Il canale voce (VOCE_…) ---
     chiamate_max: int = 2
@@ -168,6 +169,7 @@ class Impostazioni:
             ),
             gestionale_attesa=_decimale("ASSISTENTE_GESTIONALE_ATTESA", base.gestionale_attesa),
             voce_attiva=_vero("ASSISTENTE_VOCE_ATTIVA", base.voce_attiva),
+            backoffice_url=os.environ.get("ASSISTENTE_BACKOFFICE_URL", "").rstrip("/"),
             amministrazione_password=os.environ.get(
                 "ASSISTENTE_AMMINISTRAZIONE_PASSWORD", base.amministrazione_password
             ),

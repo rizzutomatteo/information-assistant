@@ -11,6 +11,7 @@ class Settings:
     issuer: str = "gestionale-demo"
     audience: str = "gestionale-api"
     demo_auth: bool = False
+    anagrafica_database: str = ""
 
     def __post_init__(self):
         if not self.database:
@@ -28,4 +29,5 @@ class Settings:
             issuer=os.environ.get("GESTIONALE_JWT_ISSUER", "gestionale-demo"),
             audience=os.environ.get("GESTIONALE_JWT_AUDIENCE", "gestionale-api"),
             demo_auth=os.environ.get("GESTIONALE_DEMO_AUTH", "false").lower() == "true",
+            anagrafica_database=os.environ.get("GESTIONALE_ANAGRAFICA_DATABASE", ""),
         )

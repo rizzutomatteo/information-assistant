@@ -15,5 +15,6 @@ USER root
 COPY requirements-test.lock ./
 RUN pip install --no-cache-dir -r requirements-test.lock
 COPY tests ./tests
+COPY scripts ./scripts
 USER gestionale
 CMD ["pytest", "-q"]

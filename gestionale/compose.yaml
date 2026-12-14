@@ -22,7 +22,9 @@ x-environment: &environment
 services:
   api:
     <<: *runtime
-    environment: *environment
+    environment:
+      <<: *environment
+      GESTIONALE_ANAGRAFICA_DATABASE: ${GESTIONALE_ANAGRAFICA_DATABASE:-}
     ports:
       - "127.0.0.1:${GESTIONALE_PORT:-8004}:8004"
     healthcheck:
@@ -38,6 +40,7 @@ services:
       <<: *environment
       GESTIONALE_OWNER_DATABASE: ${GESTIONALE_OWNER_DATABASE:?Generare gestionale/.env}
       GESTIONALE_ADMIN_DATABASE: ${GESTIONALE_ADMIN_DATABASE:-}
+      GESTIONALE_ANAGRAFICA_DATABASE: ${GESTIONALE_ANAGRAFICA_DATABASE:-}
     volumes:
       - ../evaluation/golden_set:/seed:ro
     command: ["velaria-gestionale", "status"]

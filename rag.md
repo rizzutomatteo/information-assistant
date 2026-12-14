@@ -309,7 +309,12 @@ una precisazione. In modalità estrattiva il contenuto delle fonti resta in ital
 quando il canale richiede l'inglese.
 
 Configurando `RAG_LLM_KEY`, `RAG_LLM_URL` e `RAG_LLM_MODEL` si abilita una sintesi tramite
-un endpoint Chat Completions; il default predisposto è Groq con `openai/gpt-oss-120b`.
+un endpoint Chat Completions; il default predisposto è Gemini con `gemini-3.5-flash-lite`
+e URL `https://generativelanguage.googleapis.com/v1beta/openai`. Il RAG eredita
+`GEMINI_API_KEY` e `GEMINI_MODELLO`, usati anche dal back office, quando i corrispondenti
+`RAG_LLM_KEY` e `RAG_LLM_MODEL` sono vuoti. I segnaposto locali non abilitano la generazione.
+Per caricare la configurazione condivisa usare `--env-file rag/.env` seguito da
+`--env-file segreti_velaria/google.txt` nei comandi Compose del RAG.
 Il codice controlla JSON, identificativi delle fonti citate e numeri scritti in cifre presenti
 nelle fonti selezionate. Tali controlli non equivalgono a una verifica semantica completa.
 La generazione esterna non è attiva nella configurazione verificata.

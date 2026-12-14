@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 
+from .emails import customer_email, normalize_email
+
 
 def decimal_text(value: Decimal) -> str:
     return format(value, ".2f")
@@ -169,6 +171,9 @@ class Dataset(StrictModel):
         for label, values in (("clienti", customers), ("polizze", policies), ("sinistri", claims)):
             if len(values) != len(set(values)):
                 raise ValueError(f"Identificativi duplicati: {label}")
+        emails = [customer_email(c.email, c.id) for c in self.clienti]
+        if len(emails) != len(set(emails)):
+            raise ValueError("Email duplicate nell'anagrafica clienti")
         return self
 
 
@@ -262,7 +267,49 @@ class CustomerSummary(StrictModel):
     id: str
     nome: str
     cognome: str
+    email: str
     numero_polizze: int
+
+
+class EmailLookup(StrictModel):
+    email: str = Field(max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def normalized(cls, value):
+        return normalize_email(value)
+
+
+class EmailMatchResponse(StrictModel):
+    meta: Metadata
+    cliente: CustomerSummary | None
+
+
+class CustomerInput(StrictModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    nome: str = Field(min_length=1, max_length=100)
+    cognome: str = Field(min_length=1, max_length=100)
+    email: str = Field(max_length=254)
+    telefono: str = Field(default="", max_length=40)
+
+    @field_validator("email")
+    @classmethod
+    def normalized(cls, value):
+        return normalize_email(value)
+
+
+class CustomerUpdate(CustomerInput):
+    revisione: int = Field(ge=1)
+
+
+class CustomerRecord(CustomerInput):
+    id: str
+    revisione: int
+
+
+class CustomerRecordResponse(StrictModel):
+    meta: Metadata
+    cliente: CustomerRecord
 
 
 class CustomersResponse(StrictModel):

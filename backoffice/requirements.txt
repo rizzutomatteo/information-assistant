@@ -1,0 +1,9 @@
+google-auth
+google-auth-oauthlib
+google-api-python-client
+google-genai
+pydantic
+fastapi==0.162.5
+uvicorn==0.54.0
+httpx==0.28.1
+PyJWT==2.15.1

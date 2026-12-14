@@ -41,3 +41,13 @@ __pycache__/
 /gestionale/.env.*.local
 /gestionale/verifiche/
 /evaluation/runs/
+
+# Credenziali locali del prototipo: LLM, OAuth Google e token persistenti.
+/segreti_velaria/
+
+# Credenziali e stato locale del back office.
+google.txt
+token_google.json
+clienti_demo.json
+gestite.json
+client_secret*.json

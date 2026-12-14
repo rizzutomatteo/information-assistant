@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from psycopg.types.json import Jsonb
 
+from .emails import customer_email
 from .models import PRODUCTS, Dataset, PolicyExtras
 
 
@@ -59,8 +60,15 @@ def seed(database, path, issuer, *, replace=False):
             )
         for customer in dataset.clienti:
             connection.execute(
-                "INSERT INTO gestionale.clienti VALUES(%s,%s,%s,%s,%s)",
-                (customer.id, customer.nome, customer.cognome, customer.email, customer.telefono),
+                "INSERT INTO gestionale.clienti (id,nome,cognome,email,telefono) "
+                "VALUES(%s,%s,%s,%s,%s)",
+                (
+                    customer.id,
+                    customer.nome,
+                    customer.cognome,
+                    customer_email(customer.email, customer.id),
+                    customer.telefono,
+                ),
             )
             connection.execute(
                 "INSERT INTO gestionale.identita VALUES(%s,%s,%s)",

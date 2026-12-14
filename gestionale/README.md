@@ -1,9 +1,10 @@
 # Gestionale assicurativo simulato
 
-Servizio indipendente in FastAPI e PostgreSQL, con API JSON di lettura per clienti e operatori. Usa i
+Servizio indipendente in FastAPI e PostgreSQL, con API JSON per clienti e operatori. Parte dai
 clienti fittizi del golden set: **6 clienti, 9 polizze, 26 garanzie, 26 rate e 3 sinistri**.
-Il sito può già leggerne le polizze in “I miei prodotti”; il collegamento al contesto LLM è
-ancora da implementare. [Portale clienti: avvio e test](../assistente/README.md#portale-clienti-collegato-al-gestionale).
+Il sito ne legge le polizze in “I miei prodotti”; il back office usa i dati del cliente
+riconosciuto dal mittente per preparare le bozze. Il contesto LLM del chatbot clienti è ancora
+da collegare. [Portale clienti: avvio e test](../assistente/README.md#portale-clienti-collegato-al-gestionale).
 
 ## Decisioni concordate
 
@@ -18,8 +19,90 @@ Il ruolo `gestionale_owner` crea lo schema, importa il seed e abilita gli operat
 `gestionale_api` ha lettura sui dati di business e può soltanto aggiungere eventi al registro
 `audit_operatori`: non può modificare polizze, assegnarsi privilegi o cancellare il registro.
 Il container API non riceve la password del proprietario o dell'amministratore.
+La gestione anagrafica usa un terzo ruolo con scritture limitate ai contatti e all'audit.
 Riutilizzare l'istanza PostgreSQL permette di condividere il processo e la memoria: dati,
 database e permessi restano distinti da quelli del RAG. Il gestionale non usa pgvector.
+
+## Email clienti e riconoscimento del mittente
+
+L'anagrafica del gestionale è l'unica fonte dell'associazione fra email e cliente, per pannello
+web e script Gmail. La migrazione **003_email_clienti.sql** aggiunge un indice univoco su
+`lower(btrim(email))` e un controllo del formato. Nessun cliente può condividere l'email con
+un altro, anche con maiuscole o spazi diversi. I duplicati reali bloccano la migrazione senza
+modificare i dati; i segnaposto storici vengono convertiti in email demo univoche.
+
+Il seed originale del golden set conserva `[EMAIL]`; durante l'importazione ogni segnaposto
+diventa `<id_cliente>@clienti.velaria.example`. I dati assicurativi e il loro hash di origine
+restano invariati. Le email di contatto possono essere aggiornate successivamente; ripetere
+il seed senza `--replace` non sovrascrive i contatti modificati.
+
+`POST /v1/clienti/ricerca-email`, riservato agli operatori abilitati, riceve
+`{"email":"mittente@example.test"}` e restituisce `meta` e `cliente` oppure `cliente: null`.
+La ricerca è esatta, senza inferenze su nomi, alias Gmail, punti o suffissi `+`.
+L'email è nel body e non nel percorso URL; il registro memorizza operazione ed eventuale ID
+cliente, senza registrare l'indirizzo cercato. Le risposte usano `Cache-Control: no-store`.
+
+Per associare un indirizzo di test reale si può usare la schermata gestionale oppure, dalla radice:
+
+```bash
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml run --rm tools velaria-gestionale imposta-email cli-01 --email mittente@example.test
+```
+
+Il comando usa il ruolo owner, valida e normalizza l'indirizzo e rifiuta email già assegnate.
+La connessione `gestionale_api` rimane di sola lettura sui clienti; il pannello usa un ruolo
+distinto con permessi limitati all'anagrafica.
+L'aggiornamento non cambia identità del sito, polizze, garanzie o versioni contrattuali.
+
+Per aggiornare un'installazione esistente, costruire l'immagine, applicare la migrazione e
+ricreare soltanto l'API; non occorre reimportare il seed:
+
+```bash
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml build api
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml run --rm --no-deps tools velaria-gestionale migrate
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml up -d --no-deps --wait api
+```
+
+## Schermata di gestione e permessi
+
+La prima schermata è disponibile su <http://localhost:8005/gestionale>: elenco e ricerca paginati,
+creazione e modifica dei clienti, consultazione delle polizze esistenti. Usa il login operatore
+del back office. Nome, cognome ed email sono obbligatori; il telefono è facoltativo. I nuovi
+codici `cli-<uuid>` sono assegnati dal backend; non si possono scegliere dal form o modificare.
+La creazione non aggiunge identità né account del portale.
+
+La migrazione `004_anagrafica.sql` aggiunge `clienti.revisione` e le azioni audit. Ogni `PUT`
+richiede la revisione letta: una modifica concorrente restituisce `409`. Anche `imposta-email`
+incrementa la revisione. Il seed ripetuto senza `--replace` conserva anagrafiche nuove e contatti
+modificati; `--replace` resta una sostituzione esplicita dell'intero dataset demo.
+
+Le scritture richiedono ruolo applicativo operatore, abilitazione attiva e scope `clienti:write`
+oltre a `polizze:read:any`. Il back office aggiunge questo scope solo alle chiamate della pagina
+gestionale. I JWT restano fra backend e il contesto LLM continua a usare letture.
+
+`GESTIONALE_ANAGRAFICA_DATABASE` contiene la connessione del ruolo `gestionale_anagrafica`:
+lettura su clienti, dataset e abilitazioni; inserimento clienti; aggiornamento dei soli campi
+nome, cognome, email, telefono e revisione; inserimento audit. Non può cambiare ID, polizze,
+identità o privilegi, né cancellare clienti o audit. Contatto e audit vengono salvati nella
+stessa transazione: se la registrazione fallisce o l'operatore risulta revocato, il contatto
+non viene modificato. Se la connessione manca, le scritture restituiscono `503`; le letture restano attive.
+
+Per aggiornare un'installazione esistente senza ruotare le credenziali:
+
+```bash
+python3 gestionale/scripts/init_env.py --aggiungi-anagrafica
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml build api
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml run --rm --no-deps -e GESTIONALE_ADMIN_DATABASE=postgresql://rag:rag@database:5432/postgres tools velaria-gestionale provision
+docker compose --env-file gestionale/.env -f gestionale/compose.yaml -f gestionale/compose.shared.yaml up -d --no-deps --wait api
+python3 backoffice/avvia.py avvia
+```
+
+Il generatore, su un nuovo `.env`, include già il terzo ruolo. Su un file esistente l'opzione
+aggiunge soltanto la connessione mancante e conserva le chiavi usate da sito e back office.
+Per Swagger, `token-operatore op-01 --anagrafica` genera un token di prova con i due scope;
+il token operatore ordinario continua a consentire solo letture.
+
+I prossimi blocchi sono polizze con prodotto, edizione e stato, documenti versionati e gestione
+degli account del sito. Anagrafica cliente e account di accesso restano distinti.
 
 ## Prova rapida del servizio configurato
 
@@ -87,6 +170,10 @@ Un token cliente riceve `403` su questi endpoint. L'operatore sceglie il cliente
 | `GET /v1/me/polizze/{numero}/rate` | Importi, scadenze e stato delle rate |
 | `GET /v1/me/polizze/{numero}/sinistri` | Sinistri, stato, referente e informazioni per il cliente |
 | `GET /v1/clienti` | Ricerca e elenco clienti con numero di polizze; solo operatore |
+| `POST /v1/clienti/ricerca-email` | Associazione esatta email-cliente; solo operatore |
+| `GET /v1/clienti/{cliente_id}` | Scheda anagrafica e revisione; solo operatore |
+| `POST /v1/clienti` | Creazione anagrafica con ID assegnato dal server; scope `clienti:write` |
+| `PUT /v1/clienti/{cliente_id}` | Modifica contatti con revisione obbligatoria; scope `clienti:write` |
 | `GET /v1/clienti/{cliente_id}/polizze` | Polizze del cliente selezionato; solo operatore |
 | `GET /v1/clienti/{cliente_id}/polizze/{numero}` | Dettaglio della sua polizza; solo operatore |
 | `GET /v1/clienti/{cliente_id}/polizze/{numero}/rate` | Rate; solo operatore |
@@ -98,9 +185,9 @@ chiusi. Le risposte contrattuali includono `meta.data_riferimento` e `meta.versi
 Le risposte operatore sulle polizze includono anche `cliente_id`, per mantenere esplicito
 il cliente cui si riferiscono i dati.
 
-La ricerca clienti accetta `q` (massimo 120 caratteri), `limite` (1–100, default 20) e `offset`
+La ricerca clienti accetta `q` (massimo 254 caratteri), `limite` (1–100, default 20) e `offset`
 (da zero). Restituisce `clienti`, `totale`, `limite`, `offset` e metadati. I risultati contengono
-ID, nome, cognome e numero di polizze; le omonimie richiedono una selezione esplicita.
+ID, nome, cognome, email e numero di polizze; le omonimie richiedono una selezione esplicita.
 `%` e `_` sono cercati come caratteri letterali. Il seed usa nomi segnaposto: per le prove
 conviene cercare ID cliente o numero di polizza.
 
@@ -208,7 +295,12 @@ Senza DSN amministrativa i test PostgreSQL/API vengono segnalati come saltati; n
 verifica completa. I test unitari su dataset e token funzionano anche senza PostgreSQL.
 La suite verifica isolamento tra clienti, ruolo e revoca degli operatori, mascheramento,
 permessi SQL, audit, seed ripetibile e aggiornamento dal vecchio schema senza perdita di dati.
-Verifica del **12 dicembre 2026: 57 test passati**. I report generati rimangono in
+Verifica del **14 dicembre 2026: 84 test passati**, inclusi unicità email nel DB, ricerca
+esatta, revoca, creazione/modifica, revisioni obsolete, permessi SQL, audit atomico e rollback
+della migrazione in presenza di duplicati reali.
+La migrazione 4 è applicata al Docker demo: sei email distinte, nove polizze, hash e data del
+golden set invariati. Verificati anche riconoscimento mittenti dal back office e isolamento
+dei sei clienti nel portale. I report generati rimangono in
 `evaluation/runs/`, esclusa da Git; i resoconti storici sono in `evaluation/runs/archive/`.
 
 Per provare una nuova PostgreSQL isolata senza dipendere dal RAG:
@@ -235,6 +327,10 @@ o date. `database.py` filtra ogni lettura per proprietario e usa query parametri
 `projections.py` prepara i campi esponibili. Il contratto è disponibile in `/openapi.json`.
 `migrations/002_operatori.sql` aggiunge abilitazioni e registro; `auth.py` verifica ruolo
 e scope, mentre le abilitazioni e la revoca sono controllate sul database a ogni richiesta.
+`migrations/003_email_clienti.sql` rende l'email univoca e aggiunge l'evento di audit della
+ricerca mittente. Il [back office](../backoffice/README.md#dati-e-approvazioni) usa questa API
+per comporre il contesto delle bozze e ricontrollare l'associazione prima dell'approvazione.
+`migrations/004_anagrafica.sql` aggiunge revisioni dei contatti e audit delle scritture del pannello.
 
 Il modulo prodotti usa già `assistente/gestionale.py`: dall'associazione persistente dell'account
 il backend genera un JWT cliente di due minuti, legge `/v1/me/polizze` e i relativi dettagli.
@@ -256,7 +352,7 @@ flowchart LR
     C --> L[LLM]
 ```
 
-Da revisionare nel prossimo blocco: campi necessari al modello, associazioni fra polizze ed
-edizioni dei documenti, autenticazione del back office e adattatore per le
-chiamate agli strumenti. I dati personali restano interrogati dal gestionale: non vengono
-aggiunti alla knowledge base documentale.
+Restano da collegare il chatbot clienti e il login unificato degli operatori; il back office
+ha già sessioni dedicate e un adattatore con campi consentiti per il modello. Da affinare
+la selezione dei documenti quando un cliente ha più polizze. I dati personali restano
+interrogati dal gestionale: non vengono aggiunti alla knowledge base documentale.

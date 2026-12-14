@@ -14,6 +14,7 @@ class Testo(NamedTuple):
 
 
 TESTI: dict[str, Testo] = {
+    "area_operatore": Testo("Area operatore", "Staff area"),
     "titolo": Testo("Velaria · Assicurazioni online", "Velaria · Online insurance"),
     "descrizione": Testo(
         "Velaria, compagnia assicurativa fittizia: sito dimostrativo con un assistente che "

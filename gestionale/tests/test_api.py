@@ -181,5 +181,12 @@ def test_sql_injection_does_not_change_ownership(client, populated):
 def test_health_and_openapi(client):
     assert client.get("/salute").json() == {"status": "ok", "data_riferimento": "2026-11-24"}
     paths = client.get("/openapi.json").json()["paths"]
-    assert len([p for p in paths if p.startswith("/v1/")]) == 9
-    assert all("get" in spec and "post" not in spec for spec in paths.values())
+    assert len([p for p in paths if p.startswith("/v1/")]) == 11
+    assert set(paths["/v1/clienti/ricerca-email"]) == {"post"}
+    assert set(paths["/v1/clienti"]) == {"get", "post"}
+    assert set(paths["/v1/clienti/{cliente_id}"]) == {"get", "put"}
+    assert all(
+        set(spec) == {"get"}
+        for path, spec in paths.items()
+        if path not in ("/v1/clienti/ricerca-email", "/v1/clienti", "/v1/clienti/{cliente_id}")
+    )

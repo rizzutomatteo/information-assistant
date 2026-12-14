@@ -8,6 +8,7 @@ from .config import Settings
 
 SCOPE = "polizze:read"
 OPERATOR_SCOPE = "polizze:read:any"
+CLIENTS_WRITE_SCOPE = "clienti:write"
 
 
 class InvalidIdentity(Exception):
@@ -44,11 +45,12 @@ def issue_demo_token(settings: Settings, customer: str, *, minutes=15):
     return _issue_token(settings, customer, "cliente", SCOPE, minutes)
 
 
-def issue_operator_token(settings: Settings, operator: str, *, minutes=15):
-    return _issue_token(settings, operator, "operatore", OPERATOR_SCOPE, minutes)
+def issue_operator_token(settings: Settings, operator: str, *, minutes=15, manage_customers=False):
+    scope = OPERATOR_SCOPE + (f" {CLIENTS_WRITE_SCOPE}" if manage_customers else "")
+    return _issue_token(settings, operator, "operatore", scope, minutes)
 
 
-def verify_token(settings: Settings, token: str, *, role="cliente"):
+def verify_token(settings: Settings, token: str, *, role="cliente", manage_customers=False):
     if not settings.demo_auth:
         raise InvalidIdentity()
     try:
@@ -70,5 +72,7 @@ def verify_token(settings: Settings, token: str, *, role="cliente"):
         raise InsufficientScope()
     scope = claims.get("scope")
     if not isinstance(scope, str) or required_scope not in scope.split():
+        raise InsufficientScope()
+    if manage_customers and (role != "operatore" or CLIENTS_WRITE_SCOPE not in scope.split()):
         raise InsufficientScope()
     return claims["iss"], claims["sub"]

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Velaria · Area operatore</title>
+  <style>
+    :root{font:15px/1.5 system-ui,sans-serif;color:#193e35;background:#f3f6f3}
+    *{box-sizing:border-box}body{margin:0}header{background:#123e34;color:white;padding:20px max(24px,calc((100vw - 1300px)/2));display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+    .marchio{display:flex;align-items:center;gap:12px;margin-right:auto}.simbolo{display:grid;place-items:center;width:40px;height:40px;background:#d7e9b9;color:#123e34;border-radius:12px;font-size:23px;font-weight:700}.marchio strong{font-size:20px;letter-spacing:.04em}.marchio small{display:block;color:#bfd0c5;font-size:12px}nav{display:flex;gap:20px;align-items:center}nav a{color:#d9e8df;text-decoration:none}nav a[aria-current]{color:white;border-bottom:2px solid #d7e9b9;padding:5px 0}
+    h1{font-size:28px;letter-spacing:-.03em;margin:0}h2{font-size:18px;margin:0 0 16px}
+    main{max-width:1348px;margin:28px auto;padding:0 24px}section,.card{background:white;border:1px solid #d5e0dc;border-radius:10px;padding:22px;margin-bottom:20px}
+    .barra-scrivania{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:24px}.barra-scrivania h1{margin-right:auto}.collegamenti{display:flex;gap:8px;flex-wrap:wrap}.indicatore{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #d5e0dc;border-radius:6px;background:white;font-size:12px;font-weight:600;white-space:nowrap}.indicatore svg{width:16px;height:16px;fill:none;stroke:#718078;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}.indicatore[data-stato="attivo"] svg{stroke:#237449}.indicatore[data-stato="assente"] svg{stroke:#98652d}
+    .griglia{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+    label{display:block;font-weight:600;margin:12px 0}input,select,textarea{display:block;width:100%;font:inherit;padding:10px;border:1px solid #98ada5;border-radius:6px;margin-top:5px;color:inherit;background:white}
+    textarea{resize:vertical;font-weight:400}button{font:inherit;background:#12634e;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+    .secondario{background:#e8efeb;color:#173b36}.nota{color:#536e65;font-size:.92rem}.avviso{color:#865400;background:#fff6dd;padding:12px;border-radius:6px}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #96ba6c;outline-offset:3px}
+    #errore{color:#8e2020;background:#ffeaea;padding:15px;border-radius:8px}#accesso{max-width:440px;margin:50px auto}.card{padding:14px;background:#f8faf8;margin-top:12px}a{color:#12634e}small{display:block}
+    [hidden]{display:none!important}@media(max-width:760px){.griglia{grid-template-columns:1fr}main{padding:0 14px}header{padding:16px}.barra-scrivania{gap:12px}.collegamenti{order:3;flex-basis:100%}nav{gap:14px;font-size:13px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="marchio"><span class="simbolo" aria-hidden="true">V</span><div><strong>VELARIA</strong><small>Area operatore</small></div></div>
+    <nav aria-label="Area operatore"><a href="/" aria-current="page">Posta</a><a href="/gestionale">Clienti</a></nav>
+  </header>
+  <main>
+    <p id="errore" role="alert" hidden></p>
+    <section id="accesso">
+      <h1>Accesso operatore</h1>
+      <form id="login">
+        <label>Utente<input name="utente" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Accedi</button>
+      </form>
+    </section>
+    <div id="lavoro" hidden>
+      <div class="barra-scrivania">
+        <h1>Posta</h1>
+        <div id="stato" class="collegamenti" role="status" aria-label="Stato servizi"></div>
+        <button id="esci" class="secondario">Esci</button>
+      </div>
+      <div class="griglia">
+        <div>
+          <section>
+            <h2>Messaggio</h2>
+            <button type="button" id="carica-mail" class="secondario">Carica da Gmail</button>
+            <label id="scelta-mail" hidden>Messaggio<select id="mail"></select></label>
+            <form id="richiesta">
+              <label>Mittente<input name="mittente" type="email" maxlength="254" required></label>
+              <label>Oggetto<input name="oggetto" maxlength="300" required></label>
+              <label>Testo ricevuto<textarea name="testo" rows="9" maxlength="20000" required></textarea></label>
+              <button id="prepara">Genera bozza</button>
+            </form>
+          </section>
+          <section>
+            <h2>Cliente</h2>
+            <label>Anagrafica<select id="cliente" disabled><option value="">Nessun cliente associato</option></select></label>
+            <p id="associazione" class="nota" role="status" hidden></p>
+            <div id="polizze"></div>
+          </section>
+        </div>
+        <section>
+          <h2>Bozza di risposta</h2>
+          <p id="vuota" class="nota">Nessuna bozza generata.</p>
+          <div id="anteprima" hidden>
+            <p id="analisi" class="nota"></p><p id="avvisi" class="avviso" hidden></p>
+            <p id="appuntamento"></p>
+            <label>Testo<textarea id="bozza" rows="15" maxlength="12000" required></textarea></label>
+            <button id="approva">Salva bozza</button>
+            <p id="esito" role="status"></p>
+            <p><a href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener noreferrer">Bozze Gmail</a> · <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">Calendar</a></p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script>
+    "use strict";
+    const $=s=>document.querySelector(s);
+    let anteprima=null, messaggi=[], scelta={}, revisione=0;
+    function errore(e){$("#errore").textContent=e.message;$("#errore").hidden=false;}
+    function associazione(testo){$("#associazione").textContent=testo;$("#associazione").hidden=!testo;}
+    function indicatore(nome,attivo,stato){
+      const voce=document.createElement("span");voce.className="indicatore";voce.dataset.stato=attivo?"attivo":"assente";voce.title=`${nome}: ${stato}`;voce.setAttribute("role","img");voce.setAttribute("aria-label",voce.title);
+      const ns="http://www.w3.org/2000/svg",icona=document.createElementNS(ns,"svg"),cerchio=document.createElementNS(ns,"circle"),segno=document.createElementNS(ns,"path");
+      icona.setAttribute("viewBox","0 0 20 20");icona.setAttribute("aria-hidden","true");cerchio.setAttribute("cx","10");cerchio.setAttribute("cy","10");cerchio.setAttribute("r","8");segno.setAttribute("d",attivo?"m6.5 10 2.3 2.3 4.7-4.6":"M6.5 10h7");icona.append(cerchio,segno);voce.append(icona,document.createTextNode(nome));return voce;
+    }
+    function azzera(){revisione++;anteprima=null;$("#anteprima").hidden=true;$("#vuota").hidden=false;}
+    async function api(url,body){
+      $("#errore").hidden=true;
+      const r=await fetch(url,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+      if(r.status===401){$("#accesso").hidden=false;$("#lavoro").hidden=true;azzera();}
+      if(!r.ok){const d=await r.json();throw new Error(typeof d.detail==="string"?d.detail:"Dati non validi.");}
+      return r.status===204?null:r.json();
+    }
+    async function apri(){
+      const stato=await api("/api/stato");
+      $("#accesso").hidden=true;$("#lavoro").hidden=false;
+      $("#stato").replaceChildren(
+        indicatore("Gestionale",true,"Collegato"),
+        indicatore("Gemini",stato.gemini_configurato,stato.gemini_configurato?"Configurato":"Non configurato"),
+        indicatore("Google",stato.google_collegato,stato.google_collegato?"Account collegato":"Account non collegato")
+      );
+      $("#carica-mail").disabled=!stato.google_collegato;
+      const dati=await api("/api/clienti"), select=$("#cliente");
+      select.replaceChildren(new Option("Nessun cliente associato",""));
+      for(const c of dati.clienti)select.add(new Option(`${c.id} — ${c.nome} ${c.cognome} — ${c.email||""}`,c.id));
+      $("#polizze").replaceChildren();associazione("");azzera();
+    }
+    $("#login").addEventListener("submit",async e=>{
+      e.preventDefault();try{await api("/api/accesso",Object.fromEntries(new FormData(e.target)));e.target.reset();await apri();}catch(e){errore(e);}
+    });
+    $("#esci").addEventListener("click",async()=>{
+      try{await api("/api/uscita",{});$("#lavoro").hidden=true;$("#accesso").hidden=false;$("#richiesta").reset();$("#bozza").value="";$("#polizze").replaceChildren();messaggi=[];scelta={};associazione("");azzera();}catch(e){errore(e);}
+    });
+    $("#carica-mail").addEventListener("click",async()=>{
+      const b=$("#carica-mail");b.disabled=true;
+      try{messaggi=(await api("/api/mail")).mail;const s=$("#mail");s.replaceChildren(new Option("Seleziona messaggio",""));messaggi.forEach((m,i)=>s.add(new Option(`${m.oggetto} — ${m.mittente} · ${m.associazione?.cliente?"cliente "+m.associazione.cliente.id:"nuovo contatto"}`,String(i))));$("#scelta-mail").hidden=false;if(!messaggi.length)throw new Error("Nessun nuovo messaggio.");}catch(e){errore(e);}finally{b.disabled=false;}
+    });
+    $("#mail").addEventListener("change",()=>{
+      const v=$("#mail").value;scelta=v===""?{}:messaggi[Number(v)];
+      for(const k of ["mittente","oggetto","testo"])$("#richiesta").elements[k].value=scelta[k]||"";
+      $("#cliente").value="";$("#polizze").replaceChildren();associaMittente();
+    });
+    function mostraAssociazione(a){
+      const c=a.cliente,s=$("#cliente");
+      if(c&&![...s.options].some(o=>o.value===c.id))s.add(new Option(`${c.id} — ${c.nome} ${c.cognome}`,c.id));
+      s.value=c?c.id:"";
+      associazione(c?"":a.stato==="mittente_non_valido"?"Email non valida.":"Mittente non presente in anagrafica.");
+    }
+    function mostraPolizze(d){
+      $("#polizze").replaceChildren();if(!d?.polizze.length)return;
+      const nota=document.createElement("p");nota.className="nota";nota.textContent=`Dati al ${d.meta.data_riferimento}`;$("#polizze").append(nota);
+      for(const p of d.polizze){const div=document.createElement("div");div.className="card";const titolo=document.createElement("strong");titolo.textContent=`${p.prodotto} · ${p.numero}`;const riga=document.createElement("small");riga.textContent=`${p.stato} · edizione ${p.edizione||"non indicata"} · premio annuo € ${p.premio_annuo_euro}`;div.append(titolo,riga);$("#polizze").append(div);}
+    }
+    async function associaMittente(){
+      azzera();const corrente=revisione,email=$("#richiesta").elements.mittente.value.trim();$("#cliente").value="";mostraPolizze(null);
+      if(!email){associazione("");return;}
+      associazione("Ricerca in corso…");
+      try{const a=await api("/api/mittente",{email});if(revisione!==corrente)return;mostraAssociazione(a);
+        if(a.cliente){const d=await api(`/api/clienti/${encodeURIComponent(a.cliente.id)}/polizze`);if(revisione===corrente)mostraPolizze(d);}
+      }catch(e){if(revisione===corrente){associazione("Anagrafica non disponibile.");errore(e);}}
+    }
+    $("#richiesta").elements.mittente.addEventListener("change",associaMittente);
+    $("#richiesta").addEventListener("input",e=>{azzera();if(["mittente","oggetto"].includes(e.target.name))scelta={};if(e.target.name==="mittente"){$("#cliente").value="";mostraPolizze(null);associazione("");}});
+    $("#richiesta").addEventListener("submit",async e=>{
+      e.preventDefault();const b=$("#prepara");b.disabled=true;b.textContent="Generazione…";b.setAttribute("aria-busy","true");azzera();const corrente=revisione;
+      try{const dati=Object.fromEntries(new FormData(e.target));dati.cliente=$("#cliente").value||null;for(const k of ["id","thread","message_id"])dati[k]=scelta[k]||"";
+        const nuova=await api("/api/anteprime",dati);if(revisione!==corrente)throw new Error("Bozza non aggiornata: messaggio modificato.");anteprima=nuova;mostraAssociazione(nuova.associazione);mostraPolizze(nuova.contesto);$("#vuota").hidden=true;$("#anteprima").hidden=false;$("#bozza").value=anteprima.bozza;$("#bozza").readOnly=false;
+        $("#analisi").textContent=anteprima.analisi.sintesi;$("#avvisi").textContent=anteprima.avvisi.join(" ");$("#avvisi").hidden=!anteprima.avvisi.length;
+        $("#appuntamento").hidden=!anteprima.orario;$("#appuntamento").textContent=anteprima.orario?`Appuntamento provvisorio · ${new Date(anteprima.orario).toLocaleString("it-IT",{timeZone:"Europe/Rome"})}`:"";
+        $("#approva").textContent=anteprima.orario?"Salva bozza e appuntamento":"Salva bozza";$("#approva").disabled=false;$("#esito").textContent="";
+      }catch(e){errore(e);}finally{b.disabled=false;b.textContent="Genera bozza";b.removeAttribute("aria-busy");}
+    });
+    $("#approva").addEventListener("click",async()=>{
+      if(!anteprima||!$("#bozza").value.trim()||!confirm(anteprima.orario?"Salvare la bozza in Gmail e l’appuntamento provvisorio in Calendar?":"Salvare la bozza in Gmail?"))return;
+      const b=$("#approva");b.disabled=true;
+      try{await api(`/api/anteprime/${anteprima.id}/applica`,{testo:$("#bozza").value});$("#esito").textContent=anteprima.orario?"Bozza e appuntamento salvati.":"Bozza salvata in Gmail.";$("#bozza").readOnly=true;}catch(e){errore(e);$("#esito").textContent="Salvataggio non verificato.";}
+    });
+    apri().catch(e=>{if(!e.message.includes("Serve l'accesso"))errore(e);});
+  </script>
+</body>
+</html>

@@ -20,6 +20,11 @@
 {% endblock %}
 
 {% block contenuto %}
+  {% if backoffice %}
+  <div class="contenitore" style="padding-top:12px;text-align:right">
+    <a href="operatore">{{ t.area_operatore }}</a>
+  </div>
+  {% endif %}
 <main id="contenuto">
   <!-- Solo per chi ha fatto l'accesso -->
   <section id="area" class="riservata" aria-labelledby="area-titolo"{% if not utente %} hidden{% endif %}>

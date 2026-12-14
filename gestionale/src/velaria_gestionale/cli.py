@@ -26,6 +26,9 @@ def main(argv=None):
     commands.add_parser("provision")
     commands.add_parser("migrate")
     commands.add_parser("status")
+    email = commands.add_parser("imposta-email")
+    email.add_argument("cliente")
+    email.add_argument("--email", required=True)
     importer = commands.add_parser("seed")
     importer.add_argument("path", type=Path)
     importer.add_argument("--replace", action="store_true")
@@ -35,6 +38,7 @@ def main(argv=None):
     operator_token = commands.add_parser("token-operatore")
     operator_token.add_argument("operatore")
     operator_token.add_argument("--minuti", type=int, default=15)
+    operator_token.add_argument("--anagrafica", action="store_true")
     operator_add = commands.add_parser("crea-operatore")
     operator_add.add_argument("operatore")
     operator_add.add_argument("--nome", required=True)
@@ -51,6 +55,7 @@ def main(argv=None):
                 required("GESTIONALE_ADMIN_DATABASE"),
                 required("GESTIONALE_OWNER_DATABASE"),
                 required("GESTIONALE_DATABASE"),
+                os.environ.get("GESTIONALE_ANAGRAFICA_DATABASE") or None,
             )
         elif args.command == "migrate":
             result = Database(required("GESTIONALE_OWNER_DATABASE")).migrate()
@@ -63,6 +68,11 @@ def main(argv=None):
             )
         elif args.command == "status":
             result = Database(required("GESTIONALE_DATABASE")).status()
+        elif args.command == "imposta-email":
+            result = Database(required("GESTIONALE_OWNER_DATABASE")).set_customer_email(
+                args.cliente,
+                args.email,
+            )
         elif args.command in ("crea-operatore", "abilita-operatore", "disabilita-operatore"):
             owner = Database(required("GESTIONALE_OWNER_DATABASE"))
             issuer = os.environ.get("GESTIONALE_JWT_ISSUER", "gestionale-demo")
@@ -101,7 +111,14 @@ def main(argv=None):
                     args.operatore,
                 ):
                     raise ValueError("Operatore demo non presente o disabilitato")
-                print(issue_operator_token(settings, args.operatore, minutes=args.minuti))
+                print(
+                    issue_operator_token(
+                        settings,
+                        args.operatore,
+                        minutes=args.minuti,
+                        manage_customers=args.anagrafica,
+                    )
+                )
                 return
             import uvicorn
 

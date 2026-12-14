@@ -101,6 +101,7 @@ def pagina(
     errore_polizze: str | None = None,
     data_gestionale: str | None = None,
     voce_attiva: bool = True,
+    backoffice: bool = False,
 ) -> str:
     """La home page per chi la apre: google è il client ID per l'accesso (vuoto: niente accesso),
     registra dice se la voce delle chiamate si registra."""
@@ -115,6 +116,7 @@ def pagina(
         errore_polizze=errore_polizze,
         data_gestionale=data_gestionale,
         voce_attiva=voce_attiva,
+        backoffice=backoffice,
         testi_script={nome: getattr(t, nome) for nome in DEGLI_SCRIPT},
     )
 
