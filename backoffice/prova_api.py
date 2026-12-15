@@ -127,7 +127,9 @@ def main():
             return r.code, r.headers, r.read().decode()
 
     assert chiama("/api/clienti")[0] == 401
+    assert chiama("/api/conversazioni")[0] == 401
     assert chiama("/api/gestionale/clienti")[0] == 401
+    assert chiama("/api/gestionale/clienti/cli-01/polizze/VA-2025-001101/sinistri")[0] == 401
     assert chiama("/gestionale")[0] == 200
     assert chiama("/api/mittente", {"email": "nessuno@example.test"})[0] == 401
     assert chiama("/api/clienti", cookie="accesso=sessione-cliente")[0] == 401
@@ -160,6 +162,7 @@ def main():
     stato, _, contenuto = chiama("/api/gestionale/clienti?limite=2&offset=0", cookie=cookie)
     assert stato == 200 and len(json.loads(contenuto)["clienti"]) == 2
     totale = 0
+    totale_sinistri = 0
     for cliente in dataset["clienti"]:
         stato, headers, testo = chiama(f"/api/clienti/{cliente['id']}/polizze", cookie=cookie)
         assert stato == 200 and headers["Cache-Control"] == "no-store"
@@ -168,8 +171,25 @@ def main():
         assert {p["numero"] for p in dati["polizze"]} == {p["numero"] for p in cliente["polizze"]}
         assert all("pagamento" not in p and "note_interne" not in p for p in dati["polizze"])
         totale += len(dati["polizze"])
+        for polizza in cliente["polizze"]:
+            path = f"/api/gestionale/clienti/{cliente['id']}/polizze/{polizza['numero']}/sinistri"
+            stato, headers, testo = chiama(path, cookie=cookie)
+            assert stato == 200 and headers["Cache-Control"] == "no-store"
+            sinistri = json.loads(testo)
+            assert sinistri["cliente_id"] == cliente["id"]
+            assert sinistri["numero_polizza"] == polizza["numero"]
+            assert {s["numero"] for s in sinistri["sinistri"]} >= {
+                s["numero"] for s in polizza["sinistri"]
+            }
+            assert all(
+                "note_interne" not in s and "riserva_euro" not in s for s in sinistri["sinistri"]
+            )
+            totale_sinistri += len(sinistri["sinistri"])
     stato, _, testo = chiama("/api/stato", cookie=cookie)
     assert stato == 200 and json.loads(testo)["operatore"] == "op-01"
+    stato, headers, testo = chiama("/api/conversazioni", cookie=cookie)
+    assert stato == 200 and headers["Cache-Control"] == "no-store"
+    assert "conversazioni" in json.loads(testo) and "conteggi" in json.loads(testo)
     if args.scrittura:
         prova_scrittura(chiama, cookie, radice)
     assert chiama("/api/uscita", {}, cookie)[0] == 204
@@ -177,6 +197,11 @@ def main():
     print(f"Accesso, abilitazione, {len(clienti)} clienti e {totale} polizze: OK.")
     print("Consultazioni senza dati di pagamento, cache privata e invalidazione logout: OK.")
     print("Email univoche, riconoscimento dei sei mittenti e nuovo contatto senza cliente: OK.")
+    print("Accesso riservato alla coda persistente delle conversazioni: OK.")
+    print(
+        f"Consultazione di {totale_sinistri} sinistri dalle polizze, "
+        "senza note interne o riserve: OK."
+    )
 
 
 if __name__ == "__main__":

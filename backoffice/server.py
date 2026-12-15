@@ -1,16 +1,21 @@
-"""Pannello operatore del prototipo. Nessun endpoint invia email."""
+"""Pannello operatore: conversazioni, revisione e invio esplicito, anagrafica clienti."""
 
 import hmac
 import logging
 import re
 import secrets
 import time
+from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
+from typing import Literal
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from conversazioni import STATI, CodaConversazioni
 from servizio import ErroreServizio, Servizio
 
 log = logging.getLogger(__name__)
@@ -55,14 +60,56 @@ class ModificaCliente(Cliente):
     revisione: int = Field(ge=1)
 
 
+class NuovoSinistro(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    id_richiesta: UUID
+    data_evento: date
+    garanzia: str = Field(min_length=1, max_length=200)
+    descrizione: str = Field(min_length=1, max_length=4000)
+    referente: str = Field(min_length=1, max_length=150)
+    telefono_referente: str = Field(min_length=1, max_length=40)
+
+
+class BozzaConversazione(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    testo: str = Field(max_length=12000)
+    versione: str = Field(pattern=r"^[0-9a-f]{64}$")
+    revisione: int = Field(ge=1)
+
+
+class InvioConversazione(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    testo: str = Field(min_length=1, max_length=12000)
+    revisione: int = Field(ge=1)
+    appuntamento: bool = False
+
+
+class AzioneConversazione(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    azione: Literal["rigenera", "rimanda", "concludi", "riapri", "includi"]
+    revisione: int = Field(ge=1)
+
+
 def valida_cliente(cliente):
     if not re.fullmatch(CLIENTE_PATTERN, cliente):
         raise HTTPException(422, "Cliente non valido.")
 
 
-def crea_app(servizio=None):
+def crea_app(servizio=None, coda=None):
     servizio = servizio or Servizio()
-    app = FastAPI(title="Velaria — Back office", version="0.1.0")
+    coda = coda or CodaConversazioni(servizio)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        if servizio.config.automazione_posta:
+            coda.avvia()
+        try:
+            yield
+        finally:
+            coda.ferma()
+
+    app = FastAPI(title="Velaria — Back office", version="0.2.0", lifespan=lifespan)
+    app.state.coda = coda
     sessioni, tentativi = {}, {}
 
     @app.middleware("http")
@@ -96,7 +143,7 @@ def crea_app(servizio=None):
 
     @app.get("/", include_in_schema=False)
     def pagina():
-        return FileResponse(Path(__file__).parent / "pagine/operatore.html")
+        return FileResponse(Path(__file__).parent / "pagine/conversazioni.html")
 
     @app.get("/gestionale", include_in_schema=False)
     def pagina_gestionale():
@@ -176,6 +223,27 @@ def crea_app(servizio=None):
     def mail():
         return {"mail": servizio.mail()}
 
+    @app.get(
+        "/api/gestionale/clienti/{cliente}/polizze/{polizza}/sinistri",
+        dependencies=[Depends(operatore)],
+    )
+    def sinistri(cliente: str, polizza: str):
+        valida_cliente(cliente)
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,60}", polizza):
+            raise HTTPException(422, "Polizza non valida.")
+        return servizio.sinistri(cliente, polizza)
+
+    @app.post(
+        "/api/gestionale/clienti/{cliente}/polizze/{polizza}/sinistri",
+        status_code=201,
+        dependencies=[Depends(operatore)],
+    )
+    def crea_sinistro(cliente: str, polizza: str, corpo: NuovoSinistro):
+        valida_cliente(cliente)
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,60}", polizza):
+            raise HTTPException(422, "Polizza non valida.")
+        return servizio.sinistri(cliente, polizza, corpo.model_dump(mode="json"))
+
     @app.post("/api/anteprime", status_code=201, dependencies=[Depends(operatore)])
     def anteprima(corpo: Mail):
         mail = corpo.model_dump(exclude={"cliente"})
@@ -184,6 +252,43 @@ def crea_app(servizio=None):
     @app.post("/api/anteprime/{identificativo}/applica", dependencies=[Depends(operatore)])
     def applica(identificativo: str, corpo: Approvazione):
         return servizio.applica(identificativo, corpo.testo)
+
+    @app.get("/api/conversazioni", dependencies=[Depends(operatore)])
+    def conversazioni(stato: str = "", q: str = Query(default="", max_length=254)):
+        if stato and stato not in STATI:
+            raise HTTPException(422, "Stato non valido.")
+        return coda.elenco(stato, q)
+
+    @app.post("/api/conversazioni/sincronizza", status_code=202, dependencies=[Depends(operatore)])
+    def sincronizza():
+        coda.richiedi_sync()
+        return {"richiesta": True}
+
+    @app.get("/api/conversazioni/{identificativo}", dependencies=[Depends(operatore)])
+    def conversazione(identificativo: str):
+        return coda.archivio.leggi(identificativo)
+
+    @app.patch("/api/conversazioni/{identificativo}/bozza", dependencies=[Depends(operatore)])
+    def bozza(identificativo: str, corpo: BozzaConversazione):
+        return coda.modifica_bozza(identificativo, corpo.testo, corpo.versione, corpo.revisione)
+
+    @app.post("/api/conversazioni/{identificativo}/azione", dependencies=[Depends(operatore)])
+    def azione(identificativo: str, corpo: AzioneConversazione):
+        return coda.azione(identificativo, corpo.azione, corpo.revisione)
+
+    @app.post("/api/conversazioni/{identificativo}/invia", dependencies=[Depends(operatore)])
+    def invia(identificativo: str, corpo: InvioConversazione):
+        return coda.invia(identificativo, corpo.testo, corpo.revisione, corpo.appuntamento)
+
+    @app.post(
+        "/api/conversazioni/{identificativo}/verifica-invio", dependencies=[Depends(operatore)]
+    )
+    def verifica_invio(identificativo: str):
+        return coda.verifica_invio(identificativo)
+
+    @app.post("/api/conversazioni/{identificativo}/evento", dependencies=[Depends(operatore)])
+    def evento(identificativo: str):
+        return coda.evento(identificativo)
 
     return app
 

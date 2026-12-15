@@ -9,6 +9,7 @@ from .config import Settings
 SCOPE = "polizze:read"
 OPERATOR_SCOPE = "polizze:read:any"
 CLIENTS_WRITE_SCOPE = "clienti:write"
+CLAIMS_WRITE_SCOPE = "sinistri:write"
 
 
 class InvalidIdentity(Exception):
@@ -45,12 +46,17 @@ def issue_demo_token(settings: Settings, customer: str, *, minutes=15):
     return _issue_token(settings, customer, "cliente", SCOPE, minutes)
 
 
-def issue_operator_token(settings: Settings, operator: str, *, minutes=15, manage_customers=False):
+def issue_operator_token(
+    settings: Settings, operator: str, *, minutes=15, manage_customers=False, manage_claims=False
+):
     scope = OPERATOR_SCOPE + (f" {CLIENTS_WRITE_SCOPE}" if manage_customers else "")
+    scope += f" {CLAIMS_WRITE_SCOPE}" if manage_claims else ""
     return _issue_token(settings, operator, "operatore", scope, minutes)
 
 
-def verify_token(settings: Settings, token: str, *, role="cliente", manage_customers=False):
+def verify_token(
+    settings: Settings, token: str, *, role="cliente", manage_customers=False, manage_claims=False
+):
     if not settings.demo_auth:
         raise InvalidIdentity()
     try:
@@ -74,5 +80,7 @@ def verify_token(settings: Settings, token: str, *, role="cliente", manage_custo
     if not isinstance(scope, str) or required_scope not in scope.split():
         raise InsufficientScope()
     if manage_customers and (role != "operatore" or CLIENTS_WRITE_SCOPE not in scope.split()):
+        raise InsufficientScope()
+    if manage_claims and (role != "operatore" or CLAIMS_WRITE_SCOPE not in scope.split()):
         raise InsufficientScope()
     return claims["iss"], claims["sub"]

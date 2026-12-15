@@ -1,8 +1,10 @@
 """Contratto del dataset e proiezioni esplicite delle risposte HTTP."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 
@@ -255,6 +257,29 @@ class InstalmentsResponse(StrictModel):
 
 class PublicClaim(Claim):
     """Soltanto i campi del dataset condivisibili con il cliente."""
+
+
+class ClaimInput(StrictModel):
+    id_richiesta: UUID
+    data_evento: date
+    garanzia: str = Field(min_length=1, max_length=200)
+    descrizione: str = Field(min_length=1, max_length=4000)
+    referente: str = Field(min_length=1, max_length=150)
+    telefono_referente: str = Field(min_length=1, max_length=40)
+
+    @field_validator("data_evento")
+    @classmethod
+    def not_future(cls, value):
+        if value > datetime.now(ZoneInfo("Europe/Rome")).date():
+            raise ValueError("La data dell'evento non può essere futura")
+        return value
+
+
+class CreatedClaimResponse(StrictModel):
+    meta: Metadata
+    cliente_id: str
+    numero_polizza: str
+    sinistro: PublicClaim
 
 
 class ClaimsResponse(StrictModel):

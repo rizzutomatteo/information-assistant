@@ -131,12 +131,13 @@ def provision(admin_dsn, owner_dsn, reader_dsn, writer_dsn=None):
             connection.execute(
                 sql.SQL(
                     "GRANT SELECT ON gestionale.clienti,gestionale.dataset,"
-                    "gestionale.operatori TO {}"
+                    "gestionale.operatori,gestionale.polizze,gestionale.sinistri TO {}"
                 ).format(identifier)
             )
             connection.execute(
                 sql.SQL(
-                    "GRANT INSERT ON gestionale.clienti,gestionale.audit_operatori TO {}"
+                    "GRANT INSERT ON gestionale.clienti,gestionale.audit_operatori,"
+                    "gestionale.sinistri TO {}"
                 ).format(identifier)
             )
             connection.execute(

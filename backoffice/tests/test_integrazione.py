@@ -401,7 +401,7 @@ def test_dati_incoerenti_non_arrivano_al_modello(servizio, monkeypatch, campo):
 
     monkeypatch.setattr(servizio, "gestionale", alterata)
     llm = Mock()
-    monkeypatch.setattr(demo, "analizza", llm)
+    monkeypatch.setattr(demo, "scrivi_risposta", llm)
     with pytest.raises(ErroreServizio, match="non coerenti"):
         servizio.anteprima(MAIL, "cli-01")
     assert llm.call_count == 0
@@ -581,6 +581,54 @@ def test_revoca_blocca_anche_la_scrittura_anagrafica(client, servizio):
             ).status_code
             == 403
         )
+    finally:
+        servizio.http.close()
+        servizio.http = originale
+
+
+def test_sinistri_gestionale_scope_solo_sulla_creazione(client, servizio):
+    from uuid import uuid4
+
+    base = "/api/gestionale/clienti/cli-01/polizze/VA-001/sinistri"
+    body = dict(
+        id_richiesta=str(uuid4()),
+        data_evento="2026-11-20",
+        garanzia="RC auto",
+        descrizione="Evento di prova",
+        referente="Operatore",
+        telefono_referente="000",
+    )
+    assert client.get(base).status_code == 401
+    assert client.post(base, json=body).status_code == 401
+    originale = servizio.http
+    calls = []
+
+    def upstream(r):
+        if r.url.path == "/v1/clienti":
+            return originale.send(r)
+        claims = jwt.decode(
+            r.headers["Authorization"].removeprefix("Bearer "),
+            SEGRETO,
+            algorithms=["HS256"],
+            audience="gestionale-api",
+        )
+        assert ("sinistri:write" in claims["scope"].split()) == (r.method == "POST")
+        assert "clienti:write" not in claims["scope"].split()
+        assert r.url.path == "/v1/clienti/cli-01/polizze/VA-001/sinistri"
+        calls.append(r.method)
+        return httpx.Response(
+            201 if r.method == "POST" else 200,
+            json={"sinistro": {"numero": "SIN-1"}} if r.method == "POST" else {"sinistri": []},
+        )
+
+    servizio.http = httpx.Client(transport=httpx.MockTransport(upstream))
+    try:
+        accedi(client)
+        assert client.get(base).json()["sinistri"] == []
+        assert client.post(base, json=body).status_code == 201
+        assert calls == ["GET", "POST"]
+        assert client.post(base, json={**body, "stato": "liquidato"}).status_code == 422
+        assert client.get(base.replace("cli-01", "altro")).status_code == 422
     finally:
         servizio.http.close()
         servizio.http = originale

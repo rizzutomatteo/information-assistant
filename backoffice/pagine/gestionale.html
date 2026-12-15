@@ -5,7 +5,7 @@
   <title>Velaria · Gestionale clienti</title>
   <style>
     :root{font:15px/1.5 system-ui,sans-serif;color:#193e35;background:#f3f6f3;--verde:#155c48;--bordo:#d8e2dc;--muted:#60756c}
-    *{box-sizing:border-box}body{margin:0}button,input{font:inherit}button,a,input{touch-action:manipulation}
+    *{box-sizing:border-box}body{margin:0}button,input,textarea{font:inherit}button,a,input{touch-action:manipulation}textarea{width:100%;min-height:110px;padding:10px;border:1px solid #adbbb3;border-radius:7px;resize:vertical;color:inherit;margin-top:6px}.sinistro{padding:14px 0;border-bottom:1px solid var(--bordo)}.sinistro p{white-space:pre-wrap;overflow-wrap:anywhere}.sinistro small{display:block;color:var(--muted)}
     header{background:#123e34;color:white;padding:20px max(24px,calc((100vw - 1300px)/2));display:flex;align-items:center;gap:18px;flex-wrap:wrap}
     .marchio{display:flex;align-items:center;gap:12px;margin-right:auto}.simbolo{display:grid;place-items:center;width:40px;height:40px;background:#d7e9b9;color:#123e34;border-radius:12px;font-size:23px;font-weight:700}
     .marchio strong{font-size:20px;letter-spacing:.04em}.marchio small{display:block;color:#bfd0c5;font-size:12px}nav{display:flex;gap:20px;align-items:center}nav a{color:#d9e8df;text-decoration:none}nav a[aria-current]{color:white;border-bottom:2px solid #d7e9b9;padding:5px 0}
@@ -53,6 +53,18 @@
               <label class="largo">Telefono <span class="nota">(facoltativo)</span><input name="telefono" type="tel" maxlength="40" autocomplete="tel"></label>
             </div><div class="pulsanti salvataggio"><button id="salva">Crea cliente</button><button id="annulla" type="button" class="secondario">Annulla</button></div></fieldset></form>
             <div id="sezione-polizze" class="polizze"><h2>Polizze</h2><div id="polizze"></div></div>
+            <section id="sezione-sinistri" class="polizze" hidden>
+              <div class="pulsanti"><h2>Sinistri</h2><button id="nuovo-sinistro" type="button" class="secondario">＋ Apri sinistro</button></div>
+              <p id="polizza-sinistri" class="nota"></p><p id="esito-sinistri" role="status"></p><p id="errore-sinistri" class="errore" role="alert" hidden></p>
+              <div id="sinistri"></div>
+              <form id="sinistro" hidden><fieldset id="campi-sinistro"><div class="campi">
+                <label>Data evento<input name="data_evento" type="date" required></label>
+                <label>Garanzia interessata<input name="garanzia" required maxlength="200" placeholder="Es. RC auto"></label>
+                <label class="largo">Descrizione<textarea name="descrizione" required maxlength="4000"></textarea></label>
+                <label>Referente<input name="referente" required maxlength="150"></label>
+                <label>Telefono referente<input name="telefono_referente" type="tel" required maxlength="40"></label>
+              </div></fieldset><div class="pulsanti"><button id="apri-sinistro">Apri sinistro</button><button type="button" id="annulla-sinistro" class="secondario">Annulla</button></div></form>
+            </section>
           </div>
         </section>
       </div>
@@ -62,10 +74,11 @@
     "use strict";
     const $=s=>document.querySelector(s), form=$("#cliente");
     let attivo=null, clienti=[], offset=0, totale=0, ricerca="", revisioneLista=0, revisioneScheda=0, salvando=false;
+    let polizzaSinistri=null, richiestaSinistro=null;
     const limite=20;
     function messaggio(id,testo){const e=$(id);e.textContent=testo;e.hidden=!testo;}
     function nascondiAccesso(){
-      revisioneLista++;revisioneScheda++;attivo=null;clienti=[];form.reset();$("#elenco").replaceChildren();$("#polizze").replaceChildren();$("#scheda").hidden=true;$("#scegli").hidden=false;$("#lavoro").hidden=true;$("#accesso").hidden=false;
+      revisioneLista++;revisioneScheda++;attivo=null;clienti=[];form.reset();$("#elenco").replaceChildren();$("#polizze").replaceChildren();$("#sezione-sinistri").hidden=true;polizzaSinistri=null;richiestaSinistro=null;$("#scheda").hidden=true;$("#scegli").hidden=false;$("#lavoro").hidden=true;$("#accesso").hidden=false;
     }
     async function api(url,body,metodo){
       const r=await fetch(url,{method:metodo||(body===undefined?"GET":"POST"),headers:{"Content-Type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -92,6 +105,7 @@
       $("#precedenti").disabled=salvando||offset===0;$("#successivi").disabled=salvando||offset+limite>=totale;evidenzia();
     }
     function mostraScheda(c){
+      $("#sezione-sinistri").hidden=true;polizzaSinistri=null;richiestaSinistro=null;
       attivo=c;$("#scegli").hidden=true;$("#scheda").hidden=false;$("#titolo-modifica").textContent=c?"Scheda cliente":"Nuovo cliente";$("#codice").textContent=c?c.id:"";$("#codice").hidden=!c;$("#sezione-polizze").hidden=!c;
       for(const k of ["nome","cognome","email","telefono"])form.elements[k].value=c?.[k]||"";
       $("#salva").textContent=c?"Salva modifiche":"Crea cliente";$("#ricarica").hidden=true;messaggio("#errore-scheda","");$("#polizze").replaceChildren();evidenzia();
@@ -99,7 +113,7 @@
     async function mostraPolizze(id,versione){
       const contenitore=$("#polizze"),p=document.createElement("p");p.className="nota";p.textContent="Caricamento…";contenitore.replaceChildren(p);
       try{const d=await api(`/api/clienti/${encodeURIComponent(id)}/polizze`);if(versione!==revisioneScheda)return;
-        const elementi=d.polizze.map(c=>{const div=document.createElement("div"),titolo=document.createElement("strong"),nota=document.createElement("small");div.className="polizza";titolo.textContent=c.prodotto+" · "+c.numero;nota.textContent=c.stato+" · edizione "+(c.edizione||"non indicata");div.append(titolo,nota);return div;});
+        const elementi=d.polizze.map(c=>{const div=document.createElement("div"),titolo=document.createElement("strong"),nota=document.createElement("small"),b=document.createElement("button");div.className="polizza";titolo.textContent=c.prodotto+" · "+c.numero;nota.textContent=c.stato+" · edizione "+(c.edizione||"non indicata");b.type="button";b.className="testuale";b.textContent="Sinistri →";b.addEventListener("click",()=>apriSinistri(c.numero));div.append(titolo,nota,b);return div;});
         if(!elementi.length){p.textContent="Nessuna polizza collegata.";elementi.push(p);}contenitore.replaceChildren(...elementi);
       }catch(e){if(versione===revisioneScheda){p.textContent="Polizze non disponibili: "+e.message;contenitore.replaceChildren(p);}}
     }
@@ -108,6 +122,28 @@
       try{const d=await api(`/api/gestionale/clienti/${encodeURIComponent(id)}`);if(versione!==revisioneScheda)return;mostraScheda(d.cliente);await mostraPolizze(id,versione);}catch(e){if(e.status!==401&&versione===revisioneScheda)messaggio("#errore",e.message);}
     }
     function nuovo(){if(salvando)return;revisioneScheda++;mostraScheda(null);messaggio("#esito","");form.elements.nome.focus();}
+    function urlSinistri(){return `/api/gestionale/clienti/${encodeURIComponent(attivo.id)}/polizze/${encodeURIComponent(polizzaSinistri)}/sinistri`;}
+    function dataIt(v){return v?new Intl.DateTimeFormat("it-IT").format(new Date(v+"T12:00:00")):"—";}
+    async function caricaSinistri(){
+      const versione=revisioneScheda,numero=polizzaSinistri,d=await api(urlSinistri());if(versione!==revisioneScheda||numero!==polizzaSinistri)return;
+      const elementi=d.sinistri.map(s=>{const div=document.createElement("article");div.className="sinistro";
+        for(const [tag,testo] of [["strong",s.numero+" · "+s.stato],["small","Evento "+dataIt(s.data_evento)+" · Apertura "+dataIt(s.aperto_il)],["p",s.garanzia+" — "+s.descrizione],["small","Referente: "+s.referente+" · "+s.telefono_referente],...(s.motivo?[["p",s.motivo]]:[]),...(s.importo_liquidato_euro!==null?[["small","Liquidazione: "+new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(s.importo_liquidato_euro)+" · "+dataIt(s.liquidato_il)]]:[])]){const e=document.createElement(tag);e.textContent=testo;div.append(e);}return div;});
+      if(!elementi.length){const p=document.createElement("p");p.className="nota";p.textContent="Nessun sinistro.";elementi.push(p);}$("#sinistri").replaceChildren(...elementi);
+    }
+    async function apriSinistri(numero){
+      if(salvando)return;polizzaSinistri=numero;richiestaSinistro=null;$("#sinistro").hidden=true;$("#sezione-sinistri").hidden=false;$("#polizza-sinistri").textContent=numero;$("#sinistri").replaceChildren();messaggio("#errore-sinistri","");messaggio("#esito-sinistri","");const versione=revisioneScheda;
+      try{await caricaSinistri();}catch(e){if(e.status!==401&&versione===revisioneScheda&&numero===polizzaSinistri)messaggio("#errore-sinistri",e.message);}
+    }
+    $("#nuovo-sinistro").addEventListener("click",()=>{if(salvando)return;richiestaSinistro=null;$("#sinistro").reset();$("#campi-sinistro").disabled=false;$("#sinistro").hidden=false;$("#apri-sinistro").textContent="Apri sinistro";$("#sinistro").elements.data_evento.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Rome"}).format(new Date());});
+    $("#annulla-sinistro").addEventListener("click",()=>{if(!salvando)$("#sinistro").hidden=true;});
+    $("#sinistro").addEventListener("submit",async e=>{
+      e.preventDefault();if(salvando&&!richiestaSinistro)return;
+      richiestaSinistro=richiestaSinistro||{...Object.fromEntries(new FormData(e.target)),id_richiesta:crypto.randomUUID()};blocca(true);$("#campi-sinistro").disabled=true;$("#apri-sinistro").disabled=true;$("#annulla-sinistro").disabled=true;messaggio("#errore-sinistri","");
+      let incerto=false;
+      try{const d=await api(urlSinistri(),richiestaSinistro);richiestaSinistro=null;$("#sinistro").hidden=true;messaggio("#esito-sinistri","Sinistro aperto: "+d.sinistro.numero);try{await caricaSinistri();}catch(e){if(e.status!==401)messaggio("#errore-sinistri","Sinistro aperto. Elenco non aggiornato.");}}
+      catch(e){if(e.status!==401){incerto=!e.status||e.status>=500;messaggio("#errore-sinistri",incerto?"Apertura da verificare. Ripetere la verifica con gli stessi dati.":e.message);if(!incerto)richiestaSinistro=null;}}
+      finally{blocca(incerto);$("#campi-sinistro").disabled=incerto;$("#apri-sinistro").disabled=false;$("#apri-sinistro").textContent=incerto?"Verifica apertura":"Apri sinistro";$("#annulla-sinistro").disabled=incerto;$("#nuovo-sinistro").disabled=incerto;}
+    });
     function blocca(valore){salvando=valore;$("#campi").disabled=valore;$("#nuovo").disabled=valore;$("#esci").disabled=valore;$("#precedenti").disabled=valore||offset===0;$("#successivi").disabled=valore||offset+limite>=totale;for(const b of $("#elenco").querySelectorAll("button"))b.disabled=valore;}
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(salvando)return;messaggio("#errore-scheda","");messaggio("#esito","");$("#ricarica").hidden=true;const c=attivo,dati=Object.fromEntries(new FormData(form));if(c)dati.revisione=c.revisione;

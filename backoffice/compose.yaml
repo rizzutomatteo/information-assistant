@@ -22,11 +22,14 @@ x-environment: &environment
   BACKOFFICE_USER: ${BACKOFFICE_USER:-operatore}
   BACKOFFICE_PASSWORD: ${BACKOFFICE_PASSWORD:-VelariaOperatore2026!}
   BACKOFFICE_RAG_URL: ${BACKOFFICE_RAG_URL:-http://velaria-rag-api-1:8001}
+  BACKOFFICE_AUTOMAZIONE_POSTA: ${BACKOFFICE_AUTOMAZIONE_POSTA:-true}
+  BACKOFFICE_INTERVALLO_POSTA: ${BACKOFFICE_INTERVALLO_POSTA:-60}
 
 services:
   api:
     <<: *runtime
     environment: *environment
+    # Il worker gira nello stesso container; gli invii richiedono la sessione operatore.
     ports: ["127.0.0.1:${BACKOFFICE_PORTA:-8005}:8005"]
     volumes:
       - ../segreti_velaria:/segreti:rw

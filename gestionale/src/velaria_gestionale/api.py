@@ -18,7 +18,9 @@ from .database import (
     OperatorDisabled,
 )
 from .models import (
+    ClaimInput,
     ClaimsResponse,
+    CreatedClaimResponse,
     CustomerInput,
     CustomerRecordResponse,
     CustomersResponse,
@@ -77,7 +79,7 @@ def create_app(settings: Settings, database=None):
         # Non esporre DSN, query o dettagli dei record in risposta a un errore SQL.
         return JSONResponse(status_code=503, content={"detail": "Gestionale non disponibile"})
 
-    def identity(credentials, role, *, manage_customers=False):
+    def identity(credentials, role, *, manage_customers=False, manage_claims=False):
         unauthorized = HTTPException(
             status_code=401,
             detail="Accesso non valido o scaduto",
@@ -87,7 +89,11 @@ def create_app(settings: Settings, database=None):
             raise unauthorized
         try:
             return verify_token(
-                settings, credentials.credentials, role=role, manage_customers=manage_customers
+                settings,
+                credentials.credentials,
+                role=role,
+                manage_customers=manage_customers,
+                manage_claims=manage_claims,
             )
         except InvalidIdentity:
             raise unauthorized from None
@@ -133,9 +139,21 @@ def create_app(settings: Settings, database=None):
         db.record_operator_access(actor, action, customer=customer, number=number)
         return value
 
+    def claims_manager(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ):
+        issuer, subject = identity(credentials, "operatore", manage_claims=True)
+        operator = db.operator_for_identity(issuer, subject)
+        if operator is None:
+            raise HTTPException(403, "Operatore non autorizzato")
+        if writer is None:
+            raise HTTPException(503, "Gestione sinistri non configurata")
+        return operator
+
     customer_dependency = Annotated[str, Depends(current_customer)]
     operator_dependency = Annotated[dict, Depends(current_operator)]
     manager_dependency = Annotated[dict, Depends(customer_manager)]
+    claims_manager_dependency = Annotated[dict, Depends(claims_manager)]
 
     @app.get("/salute", tags=["servizio"])
     def health():
@@ -281,5 +299,16 @@ def create_app(settings: Settings, database=None):
             number=numero,
         )
         return OperatorClaimsResponse(**result.model_dump(), cliente_id=cliente_id)
+
+    @app.post(
+        "/v1/clienti/{cliente_id}/polizze/{numero}/sinistri",
+        response_model=CreatedClaimResponse,
+        status_code=201,
+        tags=["sinistri"],
+    )
+    def create_claim(
+        cliente_id: str, numero: str, body: ClaimInput, operator: claims_manager_dependency
+    ):
+        return writer.create_claim(cliente_id, numero, body, operator)
 
     return app

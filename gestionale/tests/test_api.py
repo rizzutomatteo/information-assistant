@@ -185,8 +185,11 @@ def test_health_and_openapi(client):
     assert set(paths["/v1/clienti/ricerca-email"]) == {"post"}
     assert set(paths["/v1/clienti"]) == {"get", "post"}
     assert set(paths["/v1/clienti/{cliente_id}"]) == {"get", "put"}
+    claims_path = "/v1/clienti/{cliente_id}/polizze/{numero}/sinistri"
+    assert set(paths[claims_path]) == {"get", "post"}
     assert all(
         set(spec) == {"get"}
         for path, spec in paths.items()
-        if path not in ("/v1/clienti/ricerca-email", "/v1/clienti", "/v1/clienti/{cliente_id}")
+        if path
+        not in ("/v1/clienti/ricerca-email", "/v1/clienti", "/v1/clienti/{cliente_id}", claims_path)
     )

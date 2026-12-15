@@ -63,8 +63,8 @@ def test_upgrade_from_original_schema_preserves_contracts_and_identities(store, 
         with db.connect() as connection:
             connection.execute("UPDATE gestionale.clienti SET email='[EMAIL]'")
         before = db.status()
-        assert db.migrate()["versione"] == 4
-        assert db.migrate()["versione"] == 4
+        assert db.migrate()["versione"] == 5
+        assert db.migrate()["versione"] == 5
         provision(store["admin"], owner_dsn, reader_dsn)
         reader = Database(reader_dsn)
         assert reader.status() == before

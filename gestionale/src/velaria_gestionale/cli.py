@@ -39,6 +39,7 @@ def main(argv=None):
     operator_token.add_argument("operatore")
     operator_token.add_argument("--minuti", type=int, default=15)
     operator_token.add_argument("--anagrafica", action="store_true")
+    operator_token.add_argument("--sinistri", action="store_true")
     operator_add = commands.add_parser("crea-operatore")
     operator_add.add_argument("operatore")
     operator_add.add_argument("--nome", required=True)
@@ -117,6 +118,7 @@ def main(argv=None):
                         args.operatore,
                         minutes=args.minuti,
                         manage_customers=args.anagrafica,
+                        manage_claims=args.sinistri,
                     )
                 )
                 return

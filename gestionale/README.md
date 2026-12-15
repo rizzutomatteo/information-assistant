@@ -19,7 +19,8 @@ Il ruolo `gestionale_owner` crea lo schema, importa il seed e abilita gli operat
 `gestionale_api` ha lettura sui dati di business e può soltanto aggiungere eventi al registro
 `audit_operatori`: non può modificare polizze, assegnarsi privilegi o cancellare il registro.
 Il container API non riceve la password del proprietario o dell'amministratore.
-La gestione anagrafica usa un terzo ruolo con scritture limitate ai contatti e all'audit.
+La gestione usa un terzo ruolo con scritture limitate ai contatti, all'apertura dei sinistri
+e all'audit. Non può modificare polizze, identità o privilegi.
 Riutilizzare l'istanza PostgreSQL permette di condividere il processo e la memoria: dati,
 database e permessi restano distinti da quelli del RAG. Il gestionale non usa pgvector.
 
@@ -104,6 +105,49 @@ il token operatore ordinario continua a consentire solo letture.
 I prossimi blocchi sono polizze con prodotto, edizione e stato, documenti versionati e gestione
 degli account del sito. Anagrafica cliente e account di accesso restano distinti.
 
+## Consultazione e apertura dei sinistri
+
+Su <http://localhost:8005/gestionale>, selezionare un cliente e premere **Sinistri →** sulla
+polizza. L'elenco mostra anche i sinistri chiusi, con date, garanzia, descrizione, referente,
+motivo ed eventuale liquidazione. **Apri sinistro** richiede data evento, garanzia interessata,
+descrizione, referente e telefono. L'apertura registra la segnalazione; non determina
+automaticamente la copertura o l'importo di liquidazione.
+
+`POST /v1/clienti/{cliente_id}/polizze/{numero}/sinistri` richiede un operatore attivo e gli
+scope `polizze:read:any sinistri:write`. `clienti:write` non autorizza questa operazione.
+Il back office firma il permesso di scrittura solo per il salvataggio esplicito dalla pagina.
+Il token di prova CLI può includerlo con `token-operatore op-01 --sinistri`.
+
+Esempio body (un nuovo UUID per ogni nuova segnalazione; lo stesso UUID per verificarne il salvataggio):
+
+```json
+{
+  "id_richiesta": "4e85fe28-b465-469e-96db-98041c011b74",
+  "data_evento": "2026-12-14",
+  "garanzia": "RC auto",
+  "descrizione": "Tamponamento denunciato dal cliente",
+  "referente": "Operatore agenzia",
+  "telefono_referente": "+39 0000000000"
+}
+```
+
+Il backend verifica che la polizza appartenga al cliente e rifiuta date evento future.
+Assegna il numero `SIN-<UUID senza trattini>`, lo stato **aperto** e la data di apertura
+odierna in `Europe/Rome`. Stato, liquidazione e note interne non sono accettati nel body.
+La stessa richiesta restituisce lo stesso sinistro senza duplicarlo; riutilizzare l'UUID
+con altri dati restituisce `409`. L'interfaccia conserva la richiesta da verificare dopo
+un errore di rete o del server, impedendo altre modifiche finché il tentativo non è risolto.
+
+La migrazione `005_sinistri.sql` aggiunge l'azione audit `crea_sinistro` e il numero del
+sinistro nel registro. Inserimento e audit sono atomici. Il ruolo SQL di scrittura può
+inserire sinistri e leggerli, ma non aggiornarli o cancellarli. Per aggiornare un'installazione,
+usare la sequenza **build → provision → up** indicata sopra: `provision` applica la migrazione
+e aggiorna i permessi senza reimportare il seed. I dati contrattuali preesistenti restano
+la fotografia del 24 novembre; le nuove segnalazioni conservano le proprie date effettive.
+
+Le letture cliente continuano a filtrare il proprietario della polizza. Note interne e riserve
+non sono esposte né nel contratto pubblico né al contesto LLM.
+
 ## Prova rapida del servizio configurato
 
 Dalla radice del repository:
@@ -178,6 +222,7 @@ Un token cliente riceve `403` su questi endpoint. L'operatore sceglie il cliente
 | `GET /v1/clienti/{cliente_id}/polizze/{numero}` | Dettaglio della sua polizza; solo operatore |
 | `GET /v1/clienti/{cliente_id}/polizze/{numero}/rate` | Rate; solo operatore |
 | `GET /v1/clienti/{cliente_id}/polizze/{numero}/sinistri` | Sinistri; solo operatore |
+| `POST /v1/clienti/{cliente_id}/polizze/{numero}/sinistri` | Apertura sinistro e audit; scope `sinistri:write` |
 
 I sinistri includono anche quelli chiusi. `?solo_aperti=true` esclude liquidati, respinti e
 chiusi. Le risposte contrattuali includono `meta.data_riferimento` e `meta.versione_dati`
@@ -331,6 +376,7 @@ e scope, mentre le abilitazioni e la revoca sono controllate sul database a ogni
 ricerca mittente. Il [back office](../backoffice/README.md#dati-e-approvazioni) usa questa API
 per comporre il contesto delle bozze e ricontrollare l'associazione prima dell'approvazione.
 `migrations/004_anagrafica.sql` aggiunge revisioni dei contatti e audit delle scritture del pannello.
+`migrations/005_sinistri.sql` registra le aperture dei sinistri e il relativo numero nell'audit.
 
 Il modulo prodotti usa già `assistente/gestionale.py`: dall'associazione persistente dell'account
 il backend genera un JWT cliente di due minuti, legge `/v1/me/polizze` e i relativi dettagli.

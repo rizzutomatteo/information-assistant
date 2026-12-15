@@ -3,8 +3,10 @@
 import hashlib
 import re
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import psycopg
 from psycopg.rows import dict_row
@@ -12,6 +14,7 @@ from psycopg.rows import dict_row
 from .emails import normalize_email
 from .models import (
     ClaimsResponse,
+    CreatedClaimResponse,
     CustomerRecordResponse,
     CustomersResponse,
     DetailResponse,
@@ -27,6 +30,7 @@ MIGRATIONS = (
     (2, SCHEMA.parent / "migrations/002_operatori.sql"),
     (3, SCHEMA.parent / "migrations/003_email_clienti.sql"),
     (4, SCHEMA.parent / "migrations/004_anagrafica.sql"),
+    (5, SCHEMA.parent / "migrations/005_sinistri.sql"),
 )
 CLAIM_COLUMNS = (
     "s.numero,s.data_evento,s.aperto_il,s.garanzia,s.stato,s.descrizione,s.referente,"
@@ -248,13 +252,13 @@ class Database:
             self._record_access(connection, actor, action, customer, number, status)
 
     @staticmethod
-    def _record_access(connection, actor, action, customer, number=None, status=200):
+    def _record_access(connection, actor, action, customer, number=None, status=200, claim=None):
         result = connection.execute(
             "INSERT INTO gestionale.audit_operatori "
-            "(id,issuer,subject,operazione,cliente_id,polizza_numero,esito_http) "
-            "SELECT %s,issuer,subject,%s,%s,%s,%s FROM gestionale.operatori "
+            "(id,issuer,subject,operazione,cliente_id,polizza_numero,esito_http,sinistro_numero) "
+            "SELECT %s,issuer,subject,%s,%s,%s,%s,%s FROM gestionale.operatori "
             "WHERE issuer=%s AND subject=%s AND attivo",
-            (uuid4(), action, customer, number, status, actor["issuer"], actor["subject"]),
+            (uuid4(), action, customer, number, status, claim, actor["issuer"], actor["subject"]),
         )
         if result.rowcount != 1:
             raise OperatorDisabled()
@@ -311,7 +315,8 @@ class Database:
             raise ValueError("Limite audit ammesso: 1–100")
         with self.read() as connection:
             return connection.execute(
-                "SELECT id,registrato_il,subject,operazione,cliente_id,polizza_numero,esito_http "
+                "SELECT id,registrato_il,subject,operazione,cliente_id,polizza_numero,"
+                "esito_http,sinistro_numero "
                 "FROM gestionale.audit_operatori WHERE issuer=%s "
                 "ORDER BY registrato_il DESC,id LIMIT %s",
                 (issuer, limit),
@@ -397,4 +402,52 @@ class Database:
             ).fetchall()
             return ClaimsResponse(
                 meta=self.metadata(connection), numero_polizza=number, sinistri=rows
+            )
+
+    def create_claim(self, customer, number, data, actor):
+        """Apertura e audit atomici. Lo stesso identificativo non duplica un invio ritentato."""
+        claim = f"SIN-{data.id_richiesta.hex}"
+        fields = (
+            data.data_evento,
+            data.garanzia,
+            data.descrizione,
+            data.referente,
+            data.telefono_referente,
+        )
+        with self.connect() as connection:
+            self.owned_policy(connection, customer, number)
+            connection.execute(
+                "INSERT INTO gestionale.sinistri "
+                "(numero,polizza_numero,data_evento,garanzia,descrizione,referente,"
+                "telefono_referente,aperto_il,stato) "
+                "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'aperto') ON CONFLICT(numero) DO NOTHING",
+                (claim, number, *fields, datetime.now(ZoneInfo("Europe/Rome")).date()),
+            )
+            row = connection.execute(
+                f"SELECT s.polizza_numero,{CLAIM_COLUMNS} "
+                "FROM gestionale.sinistri s WHERE s.numero=%s",
+                (claim,),
+            ).fetchone()
+            if (
+                row["polizza_numero"] != number
+                or tuple(
+                    row[k]
+                    for k in (
+                        "data_evento",
+                        "garanzia",
+                        "descrizione",
+                        "referente",
+                        "telefono_referente",
+                    )
+                )
+                != fields
+            ):
+                raise CustomerConflict("Identificativo di apertura già utilizzato con altri dati")
+            row.pop("polizza_numero")
+            self._record_access(connection, actor, "crea_sinistro", customer, number, 201, claim)
+            return CreatedClaimResponse(
+                meta=self.metadata(connection),
+                cliente_id=customer,
+                numero_polizza=number,
+                sinistro=row,
             )
