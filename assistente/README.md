@@ -106,6 +106,82 @@ operatore non vengono avviati da questo Compose. Per il back office integrato, u
 anche il collegamento **Area operatore** nel sito (`ASSISTENTE_BACKOFFICE_URL`). Il back office
 ha un accesso dedicato e verifica l'abilitazione dell'operatore nel gestionale.
 
+### Chat front office collegata al gestionale e al RAG
+
+Il sito su <http://localhost:8002> usa Gemini e il RAG per le risposte documentali. La chat
+ricava il cliente dalla sessione del sito e legge polizze, garanzie, rate e sinistri tramite
+gli endpoint `/v1/me` del gestionale, con un JWT cliente di due minuti. Oggetto assicurato,
+anagrafica, dati di pagamento, referenti, telefoni, note interne e riserve non entrano nel
+contesto LLM. Nome o codice cliente scritti nel messaggio non cambiano l'identità autenticata.
+
+| Accesso | Comportamento |
+| --- | --- |
+| Ospite | Domande pubbliche da documenti/FAQ; per i dati personali viene richiesto l'accesso |
+| Cliente associato | Dati delle proprie polizze, rate e sinistri, letti nuovamente a ogni turno |
+| Account non associato o gestionale indisponibile | Risposta dedicata per richieste personali; nessun ripiego sulle polizze locali |
+| Richiesta con numero polizza, sinistro o codice cliente altrui | Rifiuto prima della generazione della risposta |
+
+La prima chiamata Gemini distingue domande pubbliche, personali e miste e risolve i riferimenti
+del seguito usando lo storico. Le domande personali non richiedono embedding. Le domande miste
+consultano il RAG filtrando **nome prodotto, area ed edizione** della polizza selezionata;
+se la polizza è ambigua o l'edizione manca si chiede un chiarimento. Le fonti documentali
+non permettono da sole di stabilire la copertura di un evento concreto.
+
+Le risposte personali citano il gestionale; quelle miste devono citare sia il contratto
+personale sia le fonti pubbliche. Il controllo finale rifiuta ID di fonte inventati e numeri
+assenti dalle fonti citate. Non è una verifica semantica completa della risposta LLM.
+Le date e gli stati della fotografia al 24 novembre 2026 restano distinti dalle date dei
+nuovi sinistri. I dati personali non vengono indicizzati nel vector database.
+
+Lo storico del backend conserva gli ultimi **8 messaggi** per conversazione, in memoria,
+per 30 minuti di inattività, fino a 128 conversazioni. È separato per sessione verificata e
+associazione cliente; per gli ospiti usa un cookie casuale HttpOnly. L'ID inviato dal browser
+non autorizza a leggere lo storico altrui. Login e logout cancellano la conversazione visibile
+e interrompono la richiesta in corso; le altre schede del sito vengono aggiornate tramite
+BroadcastChannel, dove disponibile. Il backend ricontrolla la sessione prima della risposta.
+Un riavvio del sito perde le sessioni e lo storico in memoria.
+
+La configurazione locale usa due variabili per lo stesso segreto di servizio:
+`ASSISTENTE_RAG_TOKEN` sul sito e `RAG_INTERNAL_TOKEN` sul RAG. Il browser non le riceve.
+`POST /turno/frontoffice` richiede il segreto; il pubblico `/turno` mantiene il contratto
+precedente e rifiuta un contesto aggiunto nel body. Il canale voce resta sul percorso precedente.
+
+Con i file locali già presenti, dalla radice:
+
+```bash
+python3 assistente/scripts/collega_chat.py
+docker compose --env-file segreti_velaria/google.txt -f rag/compose.yaml up -d --build database modelli api
+docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml up -d --build --wait sito
+```
+
+`collega_chat.py` genera il segreto solo se manca, conserva le altre credenziali e imposta
+l'URL interno `http://velaria-rag-api-1:8001`. I file restano ignorati da Git con permessi
+`0600`. L'avvio riusa l'indice e il modello degli embedding: non esegue ingestion o reindicizzazione.
+Gemini usa la chiave e il modello del back office, salvo gli override `RAG_LLM_*`.
+Per gli errori HTTP 429/500/502/503/504 sono previsti al massimo tre tentativi per chiamata.
+
+Prove reali, con la chiave Gemini configurata e i sei clienti demo disponibili:
+
+```bash
+python3 assistente/scripts/prova_chat.py
+python3 assistente/scripts/prova_chat.py --documenti
+```
+
+Il secondo comando verifica anche una risposta pubblica con fonti documentali. I comandi
+eseguono chiamate reali a Gemini, accesso e logout; non modificano dati assicurativi e non
+inviano email. Le verifiche includono premio, seguito sulla scadenza, blocco di una polizza
+altrui e cambio account usando lo stesso ID conversazione del browser.
+
+Collaudo del **16 dicembre 2026**: **146 test del portale e 60 test RAG passati**, con test
+PostgreSQL su risorse temporanee, controlli di stile e verifica della sintassi JavaScript.
+La prova HTTP con Gemini reale è passata per tutti e sei i controlli dello script completo.
+Verificata inoltre la richiesta «Secondo i documenti della mia polizza Auto, quali condizioni
+si applicano ai cristalli?» per `cliente01`: modalità `gestionale_documenti`, due citazioni,
+una alla polizza `VA-2025-001101` e una al DIP Auto dell'edizione **07/2025**.
+L'indice esistente è stato riutilizzato: 170 FAQ, 138 documenti, 4.854 passaggi.
+Non sono stati modificati il golden set, i dati assicurativi o il chunking.
+Il controllo è stato eseguito tramite API; la prova visiva interattiva resta da svolgere nel browser.
+
 ### Verifiche ripetibili
 
 ```bash

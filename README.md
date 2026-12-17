@@ -5,7 +5,7 @@
 - Back office dell’assicuratore: conversazioni Gmail, risposte automatiche, invio supervisionato e appuntamenti. [Avvio e configurazione](backoffice/README.md)
 - Gestionale assicurativo simulato, con API per clienti e operatori. [Avvio e prove](gestionale/README.md)
 - Schermata clienti del gestionale: <http://localhost:8005/gestionale>, con anagrafiche, consultazione e apertura dei sinistri collegati alle polizze.
-- Portale clienti collegato al gestionale: accesso e “I miei prodotti”. [Demo Docker e test](assistente/README.md#portale-clienti-collegato-al-gestionale)
+- Portale clienti collegato al gestionale: accesso, “I miei prodotti” e chat su polizze, rate e sinistri personali. [Chat Docker e test](assistente/README.md#chat-front-office-collegata-al-gestionale-e-al-rag)
 - Confronto tra Docling, PyMuPDF, Marker e MinerU, con script, requisiti e risultati. [Guida al preprocessing](preprocessing/vecchi/README.md)
 - Relazione di progetto con capitoli, figure e bibliografia. [Sorgente LaTeX](docs/relazione/CSD_2026-27_InformationAssistant.tex)
 - Valutazione comparativa dei chatbot assicurativi. [Stato dell’arte](docs/ricerca/state_of_art.md)

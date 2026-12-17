@@ -3,8 +3,8 @@
 Servizio indipendente in FastAPI e PostgreSQL, con API JSON per clienti e operatori. Parte dai
 clienti fittizi del golden set: **6 clienti, 9 polizze, 26 garanzie, 26 rate e 3 sinistri**.
 Il sito ne legge le polizze in “I miei prodotti”; il back office usa i dati del cliente
-riconosciuto dal mittente per preparare le bozze. Il contesto LLM del chatbot clienti è ancora
-da collegare. [Portale clienti: avvio e test](../assistente/README.md#portale-clienti-collegato-al-gestionale).
+riconosciuto dal mittente per preparare le bozze. Il chatbot del portale legge tramite `/v1/me`
+i dati del solo cliente autenticato. [Chat front office: avvio e test](../assistente/README.md#chat-front-office-collegata-al-gestionale-e-al-rag).
 
 ## Decisioni concordate
 
@@ -384,12 +384,11 @@ Il browser non riceve il JWT né può scegliere il cliente. Il database `assiste
 account e associazioni separati dai dati assicurativi; nessuna modifica alle API del gestionale.
 Account non associato, elenco vuoto e API indisponibile sono gestiti come casi distinti.
 
-Il futuro collegamento al contesto dell'assistente seguirà questo percorso:
+Il collegamento al contesto dell'assistente segue questo percorso:
 
 ```mermaid
 flowchart LR
-    S[Cliente autenticato sul sito] --> B[Backend / futuro policy server]
-    O[Operatore autenticato sul sito] --> B
+    S[Cliente autenticato sul sito] --> B[Backend sito: identità dalla sessione]
     B --> A[API gestionale]
     A --> D[(PostgreSQL: gestionale_demo)]
     A --> J[Dati JSON del cliente]
@@ -398,7 +397,8 @@ flowchart LR
     C --> L[LLM]
 ```
 
-Restano da collegare il chatbot clienti e il login unificato degli operatori; il back office
-ha già sessioni dedicate e un adattatore con campi consentiti per il modello. Da affinare
-la selezione dei documenti quando un cliente ha più polizze. I dati personali restano
-interrogati dal gestionale: non vengono aggiunti alla knowledge base documentale.
+Restano da implementare la chat dell'operatore e il login unificato degli operatori; il back
+office ha già sessioni dedicate e un adattatore con campi consentiti per il modello.
+La chat clienti richiede un chiarimento se la polizza è ambigua e usa prodotto/edizione
+per le richieste miste. I dati personali vengono letti dal gestionale a ogni turno e non
+vengono aggiunti alla knowledge base documentale.

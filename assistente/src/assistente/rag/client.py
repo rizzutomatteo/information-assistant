@@ -126,3 +126,20 @@ class ClientAssistente:
 
     async def chiudi(self):
         await self._client.aclose()
+
+    async def frontoffice(self, corpo: dict, segreto: str) -> AsyncIterator[Evento]:
+        try:
+            async with self._client.stream(
+                "POST",
+                self._url + "/turno/frontoffice",
+                timeout=httpx.Timeout(180, connect=5),
+                json=corpo,
+                headers={"Accept": "text/event-stream", "Authorization": "Bearer " + segreto},
+            ) as response:
+                if response.status_code >= 400:
+                    await response.aread()
+                    raise ErroreAPI(f"l’API ha risposto {response.status_code}")
+                async for event in leggi_sse(response.aiter_lines()):
+                    yield event
+        except httpx.HTTPError as error:
+            raise ErroreAPI(f"API non raggiungibile: {type(error).__name__}") from error

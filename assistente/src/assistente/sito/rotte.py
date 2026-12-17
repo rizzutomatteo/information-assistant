@@ -21,10 +21,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from assistente.accesso.amministrazione import ESEMPIO, Amministrazione
 from assistente.accesso.sessioni import Sessioni
+from assistente.chat import COOKIE as COOKIE_CHAT
+from assistente.chat import ChatFrontOffice
 from assistente.config import LINGUE, Lingua
 from assistente.gestionale import ClientGestionale, GestionaleNonDisponibile
 from assistente.rag.client import ClientAssistente, ErroreAPI, evento_sse
@@ -63,6 +65,8 @@ class FileStatici(StaticFiles):
 class Domanda(BaseModel):
     """Un messaggio scritto nella chat della pagina."""
 
+    model_config = ConfigDict(extra="forbid")
+
     messaggio: str = Field(min_length=1, max_length=1000)
     sessione: str = Field(default="", max_length=100)
     # La lingua scelta nella pagina: l'API risponde in questa
@@ -93,6 +97,7 @@ def router_sito(
     gestionale: ClientGestionale | None = None,
     voce_attiva: bool = True,
     backoffice_url: str = "",
+    frontoffice: ChatFrontOffice | None = None,
 ) -> APIRouter:
     """google: il client ID per «Accedi con Google» (vuoto: niente Google); registra: se la voce
     delle chiamate si registra per le prove (la pagina lo dice)."""
@@ -190,6 +195,12 @@ def router_sito(
         sessione = domanda.sessione or str(uuid.uuid4())
         token = sessioni.token(richiesta)
         lingua = domanda.lingua
+        preparata = None
+        if frontoffice:
+            try:
+                preparata = await frontoffice.prepara(richiesta, sessione)
+            except ErroreAPI:
+                raise HTTPException(503, "Chat temporaneamente non disponibile") from None
 
         def alla_pagina(tipo: str, dati: dict) -> str:
             return evento_sse(tipo, dati | per_la_pagina(tipo, dati, lingua))
@@ -197,17 +208,30 @@ def router_sito(
         async def eventi():
             yield alla_pagina("utente", {"testo": domanda.messaggio})
             try:
-                async for evento in client.turno(
-                    domanda.messaggio, sessione, token, "chat", lingua
-                ):
+                flusso = (
+                    frontoffice.eventi(preparata, domanda.messaggio, lingua)
+                    if frontoffice
+                    else client.turno(domanda.messaggio, sessione, token, "chat", lingua)
+                )
+                async for evento in flusso:
                     yield alla_pagina(evento.tipo, evento.dati)
             except ErroreAPI as e:
                 # Nel log il motivo, mai il testo dell'utente (può contenere dati personali)
                 logger.warning(f"Chat: {e}")
                 yield alla_pagina("errore", {"testo": testo("non_risponde", lingua)})
 
-        return StreamingResponse(
-            eventi(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+        response = StreamingResponse(
+            eventi(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
         )
+        if preparata and not preparata[4]:
+            response.set_cookie(
+                COOKIE_CHAT,
+                preparata[1],
+                max_age=1800,
+                httponly=True,
+                secure=True,
+                samesite="strict",
+            )
+        return response
 
     return router

@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import json
 import logging
 import re
@@ -7,11 +8,12 @@ from functools import partial
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
+from .frontoffice import FrontTurn, answer_frontoffice
 from .generation import answer
 from .retrieval import Filters, Retriever
 
@@ -36,6 +38,7 @@ class Search(BaseModel):
 
 
 class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     messaggio: str = Field(min_length=1, max_length=2000)
     sessione: str = Field(default="", max_length=200)
     canale: Literal["chat", "voce", "telefono"] = "chat"
@@ -69,6 +72,7 @@ def create_app(settings=None, retriever=None):
                 "build_id": active["id"],
                 "counts": active["manifest"]["counts"],
                 "generation": bool(settings.llm_key),
+                "frontoffice": len(settings.internal_token) >= 32,
             }
         except Exception as error:
             log.warning("Knowledge base non pronta: %s", type(error).__name__)
@@ -191,6 +195,47 @@ def create_app(settings=None, retriever=None):
                 "Cache-Control": "no-cache",
                 "X-Accel-Buffering": "no",
             },
+        )
+
+    @app.post("/turno/frontoffice")
+    async def frontoffice(body: FrontTurn, authorization: str = Header(default="")):
+        if len(settings.internal_token) < 32:
+            raise HTTPException(503, "Collegamento front office non configurato")
+        if not hmac.compare_digest(
+            authorization.encode(), ("Bearer " + settings.internal_token).encode()
+        ):
+            raise HTTPException(401, "Accesso al servizio non valido")
+
+        async def events():
+            yield sse(
+                "stato",
+                {
+                    "nodo": "retrieve",
+                    "testo": "Consulto le informazioni disponibili"
+                    if body.lingua == "it"
+                    else "Checking available information",
+                },
+            )
+            try:
+                async with semaphore:
+                    result = await asyncio.to_thread(answer_frontoffice, settings, retriever, body)
+                yield sse("risposta", result)
+            except Exception as error:
+                log.warning("Chat front office: %s", type(error).__name__)
+                yield sse(
+                    "errore",
+                    {
+                        "testo": "La risposta non è disponibile in questo momento. "
+                        "Riprova tra poco."
+                        if body.lingua == "it"
+                        else "The answer is currently unavailable. Please try again shortly."
+                    },
+                )
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
     return app

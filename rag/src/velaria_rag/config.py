@@ -2,6 +2,9 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+GEMINI_LLM_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -20,9 +23,17 @@ class Settings:
     top_k: int = 8
     min_similarity: float = 0.5
     text_weight: float = 0.25
-    llm_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    llm_url: str = GEMINI_LLM_URL
     llm_model: str = "gemini-3.5-flash-lite"
+    llm_fallback_model: str = ""
     llm_key: str = ""
+    internal_token: str = ""
+
+    @property
+    def fallback_model(self) -> str:
+        return self.llm_fallback_model or (
+            GEMINI_FALLBACK_MODEL if self.llm_url.rstrip("/") == GEMINI_LLM_URL else ""
+        )
 
     @classmethod
     def from_env(cls):
@@ -45,6 +56,7 @@ class Settings:
             or configured(os.environ.get("GEMINI_MODELLO"))
             or defaults.llm_model
         )
+        values["llm_fallback_model"] = configured(os.environ.get("RAG_LLM_FALLBACK_MODEL"))
         result = cls(**values)
         if result.dimensions != 1024:
             raise ValueError("Questa baseline richiede embedding a 1024 dimensioni")

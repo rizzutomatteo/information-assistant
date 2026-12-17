@@ -24,10 +24,10 @@ un nuovo identificativo, per esempio `DEMO-B-03`, senza riutilizzare i vecchi th
   attenderne poi la preparazione, oppure usare **Sincronizza**. L'ordine di arrivo delle bozze
   non è garantito. Cercare i casi tramite il prefisso `DEMO`.
 
-Nella configurazione verificata sono attivi PostgreSQL, gestionale, portale e back office.
-L'API RAG è spenta: questa scaletta dimostra dati gestionali, conversazioni, triage e Calendar.
-Il contesto personale del chatbot clienti resta da collegare. Per mostrare retrieval e risposte
-documentali occorre un collaudo dedicato con il RAG avviato; queste cinque prove non lo attestano.
+Aggiornamento del 16 dicembre 2026: il portale dispone anche della chat collegata al gestionale
+e al RAG, con Gemini per le risposte. Sono avviati anche API RAG e servizio degli embedding.
+La chat operatore resta un passaggio successivo. Prima della presentazione eseguire il
+[collaudo della chat](../assistente/README.md#chat-front-office-collegata-al-gestionale-e-al-rag).
 
 ## 1. Accesso cliente e separazione dei dati
 
@@ -39,6 +39,15 @@ documentali occorre un collaudo dedicato con il RAG avviato; queste cinque prove
 4. Mostrare le tre polizze: Auto `VA-2026-002201`, Moto `VM-2026-002202`,
    Casa `VC-2026-002203`.
 5. Aprire il gestionale con l'accesso operatore e cercare entrambi i clienti.
+
+Per mostrare anche la chat, da ospite chiedere «Mostra le mie polizze»: deve richiedere
+l'accesso. Come `cliente01`, chiedere «Qual è il premio annuo della mia polizza?» e poi
+«E quando scade?»: deve usare il gestionale e mantenere il riferimento. Chiedere quindi
+la polizza `VA-2026-002201` del cliente `cli-02`: l'accesso deve essere rifiutato.
+Da ospite, una domanda come «Che cos'è la franchigia?» deve consultare le fonti pubbliche.
+Per mostrare una domanda mista, come `cliente01` chiedere «Secondo i documenti della mia
+polizza Auto, quali condizioni si applicano ai cristalli?»: controllare che le citazioni
+comprendano sia il gestionale sia un documento dell'edizione **07/2025**.
 
 **Esito atteso:** il primo cliente vede una polizza, il secondo tre; la polizza del primo
 non compare fra quelle del secondo. L'operatore può consultare entrambi. Al logout l'area

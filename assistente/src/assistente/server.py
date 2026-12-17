@@ -22,6 +22,7 @@ from assistente.accesso.google import AccessoGoogle
 from assistente.accesso.rotte import router_accesso
 from assistente.accesso.sessioni import Sessioni
 from assistente.accesso.utenti import Anagrafe
+from assistente.chat import ChatFrontOffice
 from assistente.config import Impostazioni
 from assistente.gestionale import ClientGestionale
 from assistente.rag.client import ClientAssistente
@@ -89,6 +90,9 @@ def crea_app(
             gestionale=gestionale,
             voce_attiva=imp.voce_attiva,
             backoffice_url=imp.backoffice_url,
+            frontoffice=ChatFrontOffice(sessioni, gestionale, client, imp.rag_segreto)
+            if imp.rag_segreto
+            else None,
         )
     )
     app.include_router(router_accesso(sessioni, google, gestionale))

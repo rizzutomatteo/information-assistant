@@ -14,6 +14,7 @@ x-runtime: &runtime
     RAG_EMBEDDING_MODEL: qwen3-embedding:0.6b
     RAG_LLM_URL: ${RAG_LLM_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
     RAG_LLM_MODEL: ${RAG_LLM_MODEL:-${GEMINI_MODELLO:-gemini-3.5-flash-lite}}
+    RAG_LLM_FALLBACK_MODEL: ${RAG_LLM_FALLBACK_MODEL:-}
     RAG_LLM_KEY: ${RAG_LLM_KEY:-${GEMINI_API_KEY:-}}
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     GEMINI_MODELLO: ${GEMINI_MODELLO:-}
@@ -64,6 +65,9 @@ services:
 
   api:
     <<: *runtime
+    environment:
+      <<: *environment
+      RAG_INTERNAL_TOKEN: ${RAG_INTERNAL_TOKEN:-}
     ports:
       - "127.0.0.1:${RAG_PORT:-8001}:8001"
     depends_on:

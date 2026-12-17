@@ -19,5 +19,6 @@ ENV RUFF_CACHE_DIR=/tmp/ruff PYTEST_ADDOPTS="-o cache_dir=/tmp/pytest"
 USER root
 RUN pip install --no-cache-dir pytest==9.2.0 pytest-asyncio==1.5.0 ruff==0.17.6
 COPY tests ./tests
+COPY scripts ./scripts
 USER assistente
-CMD ["pytest", "-q", "tests/accesso", "tests/sito", "tests/rag", "tests/test_server.py", "tests/test_gestionale.py"]
+CMD ["pytest", "-q", "tests/accesso", "tests/sito", "tests/rag", "tests/test_server.py", "tests/test_gestionale.py", "tests/test_chat_frontoffice.py"]

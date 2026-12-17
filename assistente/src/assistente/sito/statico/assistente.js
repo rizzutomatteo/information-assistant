@@ -26,7 +26,7 @@
   const bandiere = document.querySelectorAll(".lingua");
 
   // Lo stesso identificativo per chat e voce: per l'API sono una conversazione sola
-  const sessione = (() => {
+  let sessione = (() => {
     try {
       let id = sessionStorage.getItem("sessione-assistente");
       if (!id) {
@@ -107,30 +107,39 @@
   }
 
   let inAttesa = false;
+  let richiestaChat = null;
 
   async function chiedi(testo) {
+    const richiesta = new AbortController();
+    richiestaChat = richiesta;
     inAttesa = true;
     invia.disabled = true;
     let arrivati = 0;
     try {
       const risposta = await fetch("api/chat", {
+        signal: richiesta.signal,
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({ messaggio: testo, sessione, lingua }),
       });
       if (!risposta.ok || !risposta.body) throw new Error(`HTTP ${risposta.status}`);
       for await (const dati of eventi(risposta.body)) {
+        if (richiesta.signal.aborted) return;
         arrivati += 1;
         mostra(dati);
       }
     } catch {
+      if (richiesta.signal.aborted) return;
       // La domanda non è arrivata al server: torna nel campo, per riprovare
       if (!arrivati && !campo.value) campo.value = testo;
       avviso(T.non_risponde, "errore");
     } finally {
-      inAttesa = false;
-      invia.disabled = false;
-      stato("");
+      if (richiestaChat === richiesta) {
+        richiestaChat = null;
+        inAttesa = false;
+        invia.disabled = false;
+        stato("");
+      }
     }
   }
 
@@ -296,12 +305,31 @@
   pulsanteRiattacca.addEventListener("click", () => riattacca());
 
   // --- Accesso ------------------------------------------------------------------------
+  const accessi = window.BroadcastChannel ? new BroadcastChannel("velaria-accesso") : null;
+
+  function nuovaConversazione() {
+    richiestaChat?.abort();
+    richiestaChat = null;
+    inAttesa = false;
+    invia.disabled = false;
+    campo.value = "";
+    stato("");
+    sessione = crypto.randomUUID();
+    while (messaggi.children.length > 1) messaggi.lastElementChild.remove();
+    try {
+      sessionStorage.removeItem("conversazione-assistente");
+      sessionStorage.setItem("sessione-assistente", sessione);
+    } catch { /* cronologia solo nella sessione corrente */ }
+  }
 
   // Una chiamata già in corso resta da ospite: il server legge l'accesso quando la chiamata parte
   document.addEventListener("velaria:accesso", (e) => {
+    nuovaConversazione();
+    accessi?.postMessage("accesso");
     avviso(T.accesso_eseguito.replace("{nome}", e.detail.nome) + (chiamata ? T.richiama : ""));
   });
-  document.addEventListener("velaria:uscita", () => avviso(T.uscito));
+  document.addEventListener("velaria:uscita", () => { nuovaConversazione(); accessi?.postMessage("uscita"); avviso(T.uscito); });
+  if (accessi) accessi.onmessage = () => { nuovaConversazione(); window.location.reload(); };
 
   // --- Lingua -------------------------------------------------------------------------
 

@@ -37,6 +37,7 @@ class Oggetto(BaseModel):
 
 class Garanzia(BaseModel):
     nome: str
+    parametri: dict[str, str | list[str]] = Field(default_factory=dict)
 
 
 class Dettaglio(BaseModel):
@@ -81,6 +82,50 @@ class Elenco(BaseModel):
 class RispostaDettaglio(BaseModel):
     meta: Metadati
     polizza: Dettaglio
+
+
+class RataChat(BaseModel):
+    scadenza: date
+    importo_euro: Decimal = Field(ge=0, allow_inf_nan=False)
+    stato: str
+
+
+class SinistroChat(BaseModel):
+    numero: str
+    stato: str
+    data_evento: date
+    aperto_il: date
+    garanzia: str
+    descrizione: str
+    motivo: str | None = None
+    importo_liquidato_euro: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
+    liquidato_il: date | None = None
+
+
+class RateChat(BaseModel):
+    meta: Metadati
+    numero_polizza: str
+    rate: list[RataChat]
+
+
+class SinistriChat(BaseModel):
+    meta: Metadati
+    numero_polizza: str
+    sinistri: list[SinistroChat]
+
+
+class PolizzaChat(BaseModel):
+    numero: str
+    prodotto: str
+    prodotto_codice: str
+    area: str
+    edizione: str | None
+    stato: str
+    decorrenza: date
+    scadenza: date
+    premio_annuo_euro: Decimal = Field(ge=0, allow_inf_nan=False)
+    frazionamento: str
+    garanzie: list[Garanzia]
 
 
 @dataclass(frozen=True)
@@ -145,3 +190,51 @@ class ClientGestionale:
 
     async def chiudi(self):
         await self._http.aclose()
+
+    async def contesto(self, cliente: str) -> dict:
+        """Proiezione per la chat: solo /me, senza anagrafica, pagamento e note interne."""
+        headers = {"Authorization": f"Bearer {self._token(cliente)}"}
+
+        async def leggi(path):
+            response = await self._http.get(
+                self._imp.gestionale_url.rstrip("/") + path, headers=headers
+            )
+            response.raise_for_status()
+            return response.json()
+
+        try:
+            async with asyncio.timeout(self._imp.gestionale_attesa):
+                elenco = Elenco.model_validate(await leggi("/v1/me/polizze"))
+                rows = []
+                for voce in elenco.polizze:
+                    number = voce["numero"]
+                    if not isinstance(number, str) or not number:
+                        raise ValueError("Numero mancante")
+                    base = f"/v1/me/polizze/{quote(number, safe='')}"
+                    detail = await leggi(base)
+                    policy = PolizzaChat.model_validate(detail["polizza"])
+                    rates = RateChat.model_validate(await leggi(base + "/rate"))
+                    claims = SinistriChat.model_validate(await leggi(base + "/sinistri"))
+                    if (
+                        policy.numero != number
+                        or rates.numero_polizza != number
+                        or claims.numero_polizza != number
+                        or Metadati.model_validate(detail["meta"]) != elenco.meta
+                        or rates.meta != elenco.meta
+                        or claims.meta != elenco.meta
+                    ):
+                        raise ValueError("Contesto non coerente")
+                    rows.append(
+                        {
+                            **policy.model_dump(mode="json"),
+                            "rate": [r.model_dump(mode="json") for r in rates.rate],
+                            "sinistri": [s.model_dump(mode="json") for s in claims.sinistri],
+                        }
+                    )
+                return {
+                    "cliente_id": cliente,
+                    "meta": elenco.meta.model_dump(mode="json"),
+                    "polizze": rows,
+                }
+        except (httpx.HTTPError, TimeoutError, ValidationError, ValueError, KeyError, TypeError):
+            raise GestionaleNonDisponibile() from None

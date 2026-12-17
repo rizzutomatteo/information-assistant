@@ -1,16 +1,72 @@
 import json
+import logging
 import re
+import time
 
 import httpx
 from pydantic import BaseModel, Field
 
 from .config import Settings
 
+log = logging.getLogger(__name__)
+TEMPORARY_STATUS = {429, 500, 502, 503, 504}
+
 
 class Draft(BaseModel):
     answerable: bool
     answer: str = Field(max_length=12000)
     source_ids: list[str]
+
+
+def completion(settings: Settings, system, payload, schema):
+    if not settings.llm_key:
+        raise RuntimeError("Gemini non configurato")
+    fallback = settings.fallback_model
+    models = (
+        (settings.llm_model, fallback)
+        if fallback and fallback != settings.llm_model
+        else (settings.llm_model,) * 3
+    )
+    request = {
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        ],
+    }
+    with httpx.Client(timeout=httpx.Timeout(25, connect=5)) as client:
+        for attempt, model in enumerate(models):
+            try:
+                response = client.post(
+                    settings.llm_url.rstrip("/") + "/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.llm_key}"},
+                    json={**request, "model": model},
+                )
+                response.raise_for_status()
+            except httpx.HTTPError as error:
+                status = (
+                    error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+                )
+                retryable = status in TEMPORARY_STATUS or isinstance(
+                    error, (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
+                )
+                if not retryable or attempt == len(models) - 1:
+                    raise
+                next_model = models[attempt + 1]
+                if next_model == model:
+                    time.sleep(0.5 * (2**attempt))
+                else:
+                    log.warning(
+                        "LLM %s non disponibile (%s), provo %s",
+                        model,
+                        status or type(error).__name__,
+                        next_model,
+                    )
+            else:
+                return schema.model_validate_json(
+                    response.json()["choices"][0]["message"]["content"]
+                )
 
 
 def no_answer(language="it"):
@@ -82,36 +138,18 @@ def answer(settings: Settings, question: str, hits: list[dict], language="it", c
             "Return JSON with answerable (boolean), answer (string, no citation numbers), "
             "source_ids (array of exact IDs from the sources used)."
         )
-        with httpx.Client(timeout=60) as client:
-            response = client.post(
-                settings.llm_url.rstrip("/") + "/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {settings.llm_key}",
-                },
-                json={
-                    "model": settings.llm_model,
-                    "temperature": 0,
-                    "response_format": {"type": "json_object"},
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {
-                            "role": "user",
-                            "content": json.dumps(
-                                {
-                                    "question": question,
-                                    "sources": [
-                                        {"id": h["id"], "context": h["context"], "text": h["text"]}
-                                        for h in evidence
-                                    ],
-                                },
-                                ensure_ascii=False,
-                            ),
-                        },
-                    ],
-                },
-            )
-            response.raise_for_status()
-            draft = Draft.model_validate_json(response.json()["choices"][0]["message"]["content"])
+        draft = completion(
+            settings,
+            system,
+            {
+                "question": question,
+                "sources": [
+                    {"id": h["id"], "context": h["context"], "text": h["text"]}
+                    for h in evidence
+                ],
+            },
+            Draft,
+        )
         selected = validate_draft(draft, evidence)
         if not selected:
             return no_answer(language)

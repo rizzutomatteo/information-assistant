@@ -3,7 +3,10 @@
 Prima baseline sui documenti pubblici sintetici di `../assistente/documenti/`: chunking per tipo,
 Qwen3-Embedding 0.6B Q8 su Ollama, PostgreSQL/pgvector con ricerca vettoriale esatta e full-text
 italiano. `POST /turno` usa lo stesso contratto SSE del client della chat e della voce.
-Il backend non legge utenti, polizze emesse o token di accesso.
+Il percorso pubblico non legge utenti o polizze emesse. Il percorso front office protetto
+riceve dal backend del sito una proiezione autorizzata del gestionale, senza salvarla nell'indice.
+Configurazione, isolamento dello storico e prove reali sono descritti nella
+[guida della chat front office](../assistente/README.md#chat-front-office-collegata-al-gestionale-e-al-rag).
 
 ## Avvio con Docker
 
@@ -118,6 +121,13 @@ Il provider predefinito è **Gemini**, tramite il suo endpoint compatibile con C
 `https://generativelanguage.googleapis.com/v1beta/openai`.
 Il modello predefinito è `gemini-3.5-flash-lite`, come nel back office.
 [Compatibilità ufficiale Gemini](https://ai.google.dev/gemini-api/docs/openai).
+
+Quando il modello principale restituisce un errore temporaneo (429, 500, 502, 503 o 504)
+o la chiamata fallisce per timeout o rete, il RAG prova `gemini-3.1-flash-lite` una
+volta con la stessa richiesta e chiave. Il fallback vale per l'interpretazione e la
+risposta della chat. Citazioni e importi passano gli stessi controlli su entrambi i modelli.
+Si può scegliere un altro modello sullo stesso endpoint con `RAG_LLM_FALLBACK_MODEL`.
+Per gli endpoint diversi da Gemini il fallback va configurato esplicitamente.
 
 Per usare una sola chiave, compilare `GEMINI_API_KEY` e, facoltativamente, `GEMINI_MODELLO`
 in `segreti_velaria/google.txt`. Lasciare vuoti `RAG_LLM_KEY` e `RAG_LLM_MODEL` nello stesso file:
