@@ -73,7 +73,7 @@ La password demo comune è **`VelariaDemo2026!`** (personalizzabile con
 
 | Account sito | Cliente gestionale | Polizze attese |
 |---|---|---|
-| `cliente01` | `cli-01` | 1: `VA-2025-001101` |
+| `MarioRossi` | `cli-01` | 1: `VA-2025-001101` |
 | `cliente02` | `cli-02` | 3: Auto, Casa e Moto |
 | `cliente03` | `cli-03` | 1: Auto sospesa |
 | `cliente04` | `cli-04` | 1: Casa |
@@ -92,6 +92,8 @@ La configurazione `.env.gestionale.local` è ignorata da Git e Docker, con perme
 contiene la password casuale del database del portale e il segreto condiviso del gestionale.
 Lo script di configurazione non sovrascrive un file esistente. `prepara` è ripetibile: non
 reimposta password o account esistenti e si ferma se trova un nome demo associato diversamente.
+Se trova il precedente accesso `cliente01` associato a `cli-01`, lo rinomina in
+`MarioRossi` mantenendo password e associazione.
 Gli account restano dopo lo stop o la ricreazione del container; le sessioni in memoria richiedono
 un nuovo accesso dopo il riavvio del sito.
 
@@ -154,11 +156,15 @@ docker compose --env-file segreti_velaria/google.txt -f rag/compose.yaml up -d -
 docker compose --env-file assistente/.env.gestionale.local -f assistente/compose.gestionale.yaml up -d --build --wait sito
 ```
 
-`collega_chat.py` genera il segreto solo se manca, conserva le altre credenziali e imposta
+`collega_chat.py` genera i segreti solo se mancano, conserva le altre credenziali e imposta
 l'URL interno `http://velaria-rag-api-1:8001`. I file restano ignorati da Git con permessi
 `0600`. L'avvio riusa l'indice e il modello degli embedding: non esegue ingestion o reindicizzazione.
-Gemini usa la chiave e il modello del back office, salvo gli override `RAG_LLM_*`.
-Per gli errori HTTP 429/500/502/503/504 sono previsti al massimo tre tentativi per chiamata.
+La chat usa la chiave Gemini condivisa. `RAG_LLM_MODEL=gemini-3.5-flash-lite` imposta il
+modello preferito indipendentemente dal back office. In caso di indisponibilità si
+prova il successivo nella [sequenza configurata nel RAG](../rag/README.md#risposte).
+Il segreto `ASSISTENTE_CHAT_LOG_TOKEN` abilita il registro delle domande con risposta
+preimpostata, fuori ambito, con fonti insufficienti o con errori. La
+[schermata operatore](../backoffice/README.md#domande-della-chat) legge il registro dal portale.
 
 Prove reali, con la chiave Gemini configurata e i sei clienti demo disponibili:
 
@@ -176,7 +182,7 @@ Collaudo del **16 dicembre 2026**: **146 test del portale e 60 test RAG passati*
 PostgreSQL su risorse temporanee, controlli di stile e verifica della sintassi JavaScript.
 La prova HTTP con Gemini reale è passata per tutti e sei i controlli dello script completo.
 Verificata inoltre la richiesta «Secondo i documenti della mia polizza Auto, quali condizioni
-si applicano ai cristalli?» per `cliente01`: modalità `gestionale_documenti`, due citazioni,
+si applicano ai cristalli?» per `MarioRossi`: modalità `gestionale_documenti`, due citazioni,
 una alla polizza `VA-2025-001101` e una al DIP Auto dell'edizione **07/2025**.
 L'indice esistente è stato riutilizzato: 170 FAQ, 138 documenti, 4.854 passaggi.
 Non sono stati modificati il golden set, i dati assicurativi o il chunking.

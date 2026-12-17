@@ -13,6 +13,7 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from conversazioni import STATI, CodaConversazioni
@@ -21,6 +22,10 @@ from servizio import ErroreServizio, Servizio
 log = logging.getLogger(__name__)
 COOKIE = "velaria_operatore"
 CLIENTE_PATTERN = r"^cli-[A-Za-z0-9._-]{1,60}$"
+CARTELLA = Path(__file__).resolve().parent
+TEMA_CONDIVISO = CARTELLA / "tema"
+if not TEMA_CONDIVISO.is_dir():
+    TEMA_CONDIVISO = CARTELLA.parent / "assistente/src/assistente/sito/statico"
 
 
 class Accesso(BaseModel):
@@ -109,6 +114,8 @@ def crea_app(servizio=None, coda=None):
             coda.ferma()
 
     app = FastAPI(title="Velaria — Back office", version="0.2.0", lifespan=lifespan)
+    app.mount("/tema", StaticFiles(directory=TEMA_CONDIVISO), name="tema")
+    app.mount("/statico", StaticFiles(directory=CARTELLA / "statico"), name="statico")
     app.state.coda = coda
     sessioni, tentativi = {}, {}
 
@@ -143,11 +150,15 @@ def crea_app(servizio=None, coda=None):
 
     @app.get("/", include_in_schema=False)
     def pagina():
-        return FileResponse(Path(__file__).parent / "pagine/conversazioni.html")
+        return FileResponse(CARTELLA / "pagine/conversazioni.html")
 
     @app.get("/gestionale", include_in_schema=False)
     def pagina_gestionale():
-        return FileResponse(Path(__file__).parent / "pagine/gestionale.html")
+        return FileResponse(CARTELLA / "pagine/gestionale.html")
+
+    @app.get("/domande", include_in_schema=False)
+    def pagina_domande():
+        return FileResponse(CARTELLA / "pagine/domande.html")
 
     @app.post("/api/accesso", status_code=204)
     def accesso(corpo: Accesso, richiesta: Request, risposta: Response):
@@ -181,6 +192,13 @@ def crea_app(servizio=None, coda=None):
     @app.get("/api/stato", dependencies=[Depends(operatore)])
     def stato():
         return servizio.stato()
+
+    @app.get("/api/chat/senza-risposta", dependencies=[Depends(operatore)])
+    def log_chat(
+        limite: int = Query(default=30, ge=1, le=100),
+        prima_di: int | None = Query(default=None, ge=1, le=2**63 - 1),
+    ):
+        return servizio.chat_senza_risposta(limite, prima_di)
 
     @app.get("/api/clienti", dependencies=[Depends(operatore)])
     def clienti(q: str = ""):

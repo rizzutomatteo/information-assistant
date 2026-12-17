@@ -46,6 +46,8 @@ class Configurazione:
     password: str = ""
     dati: Path = Path("dati")
     rag_url: str = ""
+    portale_url: str = ""
+    chat_log_segreto: str = ""
     automazione_posta: bool = False
     intervallo_posta: int = 60
 
@@ -61,6 +63,8 @@ class Configurazione:
             password=os.environ.get("BACKOFFICE_PASSWORD", ""),
             dati=Path(os.environ.get("BACKOFFICE_DATA", "dati")),
             rag_url=os.environ.get("BACKOFFICE_RAG_URL", ""),
+            portale_url=os.environ.get("BACKOFFICE_PORTALE_URL", ""),
+            chat_log_segreto=os.environ.get("ASSISTENTE_CHAT_LOG_TOKEN", ""),
             automazione_posta=os.environ.get("BACKOFFICE_AUTOMAZIONE_POSTA", "true").lower()
             == "true",
             intervallo_posta=max(15, int(os.environ.get("BACKOFFICE_INTERVALLO_POSTA", "60"))),
@@ -148,6 +152,23 @@ class Servizio:
     def verifica_operatore(self):
         # L'API controlla firma, ruolo, scope e abilitazione sul DB a ogni richiesta.
         self.gestionale("/v1/clienti", limite=1)
+
+    def chat_senza_risposta(self, limite, prima_di):
+        if not self.config.portale_url or len(self.config.chat_log_segreto.encode()) < 32:
+            raise ErroreServizio(503, "Registro chat non configurato.")
+        parametri = {"limite": limite}
+        if prima_di is not None:
+            parametri["prima_di"] = prima_di
+        try:
+            risposta = self.http.get(
+                self.config.portale_url.rstrip("/") + "/interno/chat/senza-risposta",
+                headers={"Authorization": "Bearer " + self.config.chat_log_segreto},
+                params=parametri,
+            )
+            risposta.raise_for_status()
+            return risposta.json()
+        except (httpx.HTTPError, ValueError):
+            raise ErroreServizio(503, "Registro chat temporaneamente non disponibile.") from None
 
     def clienti(self, ricerca="", *, limite=100, offset=0):
         return self.gestionale("/v1/clienti", q=ricerca, limite=limite, offset=offset)

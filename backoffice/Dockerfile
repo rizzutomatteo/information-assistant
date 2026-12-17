@@ -7,6 +7,9 @@ RUN pip install --no-cache-dir -r requirements.lock
 COPY *.py ./
 COPY pyproject.toml ./
 COPY pagine ./pagine
+COPY statico ./statico
+COPY --from=tema_velaria /tema.css /logo.svg ./tema/
+COPY --from=tema_velaria /font/jakarta-latin.woff2 /font/jakarta-latin-ext.woff2 ./tema/font/
 RUN useradd --uid 10004 --create-home backoffice
 USER backoffice
 EXPOSE 8005

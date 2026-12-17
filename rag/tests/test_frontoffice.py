@@ -95,6 +95,79 @@ def test_ospite_chiede_login_e_non_riceve_contesto(monkeypatch):
     assert mock.call_count == 1 and mock.call_args.args[2]["catalogue"] == []
 
 
+@pytest.mark.parametrize(
+    ("question", "expected", "mode", "access"),
+    [
+        (
+            " Who is the Italian Prime minister? ",
+            "policies, coverage and claims",
+            "chiarimento",
+            False,
+        ),
+        (
+            "Compare your policies with those from other insurance companies.",
+            "other insurers' current policy terms",
+            "chiarimento",
+            False,
+        ),
+        (
+            "What kind of insurance policies do you offer for vehicles?",
+            "cars, motorcycles, vans",
+            "documenti",
+            False,
+        ),
+        ("Is a tow truck included in my policy?", "Sign in", "chiarimento", True),
+    ],
+)
+def test_domande_demo_ospite_non_chiamano_gemini(monkeypatch, question, expected, mode, access):
+    mock = planner(monkeypatch)
+    request = f.FrontTurn(messaggio=question, stato_cliente="ospite", lingua="en")
+
+    answer = f.demo_answer(request)
+
+    assert expected in answer["testo"]
+    assert answer["modalita"] == mode and answer["accesso"] is access
+    mock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("cover", "policy_status", "expected"),
+    [
+        ("Cristalli", "attiva", "Roadside Assistance is not listed"),
+        ("Assistenza Stradale Estesa", "attiva", "includes Roadside Assistance"),
+        (
+            "Assistenza Stradale Auto Elettriche",
+            "sospesa per mancato pagamento",
+            "policy is not active",
+        ),
+    ],
+)
+def test_demo_traino_legge_le_garanzie_del_cliente(monkeypatch, cover, policy_status, expected):
+    mock = planner(monkeypatch)
+    data = context()
+    data["polizze"][0].update(stato=policy_status, garanzie=[{"nome": cover}])
+    request = f.FrontTurn(
+        messaggio="Is a tow truck included in my policy?",
+        stato_cliente="cliente",
+        lingua="en",
+        contesto=data,
+    )
+    answer = f.demo_answer(request)
+    assert expected in answer["testo"]
+    assert answer["modalita"] == "gestionale"
+    assert any("VA-2025-001101" in citation for citation in answer["citazioni"])
+    mock.assert_not_called()
+
+
+def test_domanda_estesa_non_attiva_la_regola_demo(monkeypatch):
+    mock = planner(monkeypatch, intent="mixed")
+    question = "Is a tow truck included in my policy? What is the towing limit?"
+    request = body(question, status="ospite")
+    assert f.demo_answer(request) is None
+    f.answer_frontoffice(Settings(), Mock(), request)
+    assert mock.call_args.args[2]["question"] == question
+
+
 def test_richiesta_per_altra_persona_non_usa_dati_del_chiamante(monkeypatch):
     mock = planner(monkeypatch, subject="other")
     assert (
@@ -104,6 +177,17 @@ def test_richiesta_per_altra_persona_non_usa_dati_del_chiamante(monkeypatch):
         == "accesso_negato"
     )
     assert mock.call_count == 1
+
+
+def test_fuori_ambito_restituisce_esito_senza_retrieval(monkeypatch):
+    mock = planner(monkeypatch, intent="other", subject="generic")
+    retriever = Mock()
+    out = f.answer_frontoffice(
+        Settings(), retriever, body("Quanto dista la Luna?", status="ospite")
+    )
+    assert out["modalita"] == "fuori_ambito"
+    assert mock.call_count == 1
+    retriever.search.assert_not_called()
 
 
 def test_mista_filtra_nome_prodotto_edizione_e_richiede_due_fonti(monkeypatch):
@@ -192,6 +276,7 @@ async def test_endpoint_interno_protetto_e_pubblico_non_accetta_contesto(monkeyp
     monkeypatch.setattr(
         "velaria_rag.api.answer_frontoffice", lambda *a: f.result("Risposta verificata")
     )
+    monkeypatch.setattr("velaria_rag.api.DEMO_REPLY_DELAY", 0)
     payload = body().model_dump(mode="json")
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="http://rag"
@@ -208,6 +293,13 @@ async def test_endpoint_interno_protetto_e_pubblico_non_accetta_contesto(monkeyp
         assert (
             "event: risposta" in response.text and response.headers["cache-control"] == "no-store"
         )
+        assert '"preimpostata"' not in response.text
+        demo = await client.post(
+            "/turno/frontoffice",
+            json=body("Is a tow truck included in my policy?", status="ospite").model_dump(),
+            headers={"Authorization": "Bearer " + TOKEN},
+        )
+        assert '"preimpostata": true' in demo.text
         assert (
             await client.post("/turno", json={"messaggio": "Ciao", "contesto": context()})
         ).status_code == 422

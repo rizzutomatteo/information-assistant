@@ -48,7 +48,7 @@ async def prepara_utenti(imp: Impostazioni):
     await anagrafe.apri()
     try:
         creati = await anagrafe.prepara_demo_gestionale(password)
-        print(f"Account creati: {creati}. Pronti cliente01 … cliente06 (cli-01 … cli-06).")
+        print(f"Account creati: {creati}. Pronti MarioRossi e cliente02 … cliente06.")
     finally:
         await anagrafe.chiudi()
 

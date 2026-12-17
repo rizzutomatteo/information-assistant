@@ -397,13 +397,25 @@
 <section id="assistente" class="assistente" role="dialog" aria-labelledby="assistente-titolo" hidden>
   <header class="assistente-testa">
     <svg class="assistente-avatar" aria-hidden="true"><use href="#marchio"/></svg>
-    <div>
+    <div class="assistente-identita">
       <h2 id="assistente-titolo">{{ t.assistente_nome }}</h2>
       <p>{{ t.assistente_automatico }}</p>
     </div>
-    <button class="bottone-icona" type="button" data-chiudi aria-label="{{ t.chiudi_assistente }}">
-      <svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>
-    </button>
+    <div class="assistente-azioni">
+      <button class="bottone-icona" type="button" data-nuova-chat
+              aria-label="{{ t.nuova_chat }}" title="{{ t.nuova_chat }}">
+        <svg class="icona" aria-hidden="true"><use href="#i-piu"/></svg>
+      </button>
+      <button class="bottone-icona" type="button" data-schermo-intero aria-pressed="false"
+              data-riduci="{{ t.riduci_assistente }}"
+              aria-label="{{ t.schermo_intero }}" title="{{ t.schermo_intero }}">
+        <svg class="icona" aria-hidden="true"><use href="#i-espandi"/></svg>
+      </button>
+      <button class="bottone-icona" type="button" data-chiudi
+              aria-label="{{ t.chiudi_assistente }}" title="{{ t.chiudi_assistente }}">
+        <svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>
+      </button>
+    </div>
   </header>
 
   <div id="messaggi" class="messaggi" role="log" aria-label="{{ t.conversazione }}" tabindex="0">

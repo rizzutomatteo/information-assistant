@@ -30,6 +30,9 @@
 .DS_Store
 Thumbs.db
 
+# Temporary PowerPoint lock files
+~$*.pptx
+
 # Python environments and bytecode
 /.venv*/
 /preprocessing/vecchi/.venv*/

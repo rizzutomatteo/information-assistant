@@ -91,8 +91,9 @@ async def server(anagrafe, gestionale):
 
 
 async def accedi(server, numero=1):
+    utente = "MarioRossi" if numero == 1 else f"cliente{numero:02d}"
     risposta = await server.post(
-        "/api/accesso/password", json={"utente": f"cliente{numero:02d}", "password": PASSWORD}
+        "/api/accesso/password", json={"utente": utente, "password": PASSWORD}
     )
     assert risposta.status_code == 200
     assert "cliente_gestionale" not in risposta.json()
@@ -162,7 +163,7 @@ async def test_nessuna_polizza_e_diverso_da_un_errore(server):
 async def test_errore_gestionale_non_mostra_polizze_locali(server, gestionale, anagrafe, codice):
     await accedi(server)
     utenti = await anagrafe.elenco()
-    cliente = next(u for u in utenti if u.utente == "cliente01")
+    cliente = next(u for u in utenti if u.utente == "mariorossi")
     mario = next(u for u in utenti if u.utente == "mario.rossi")
     await anagrafe.aggiungi_polizza(cliente.id, mario.polizze[0])
     await gestionale._http.aclose()
@@ -205,9 +206,9 @@ async def test_errori_di_rete_e_risposte_incoerenti(caso):
 
 async def test_bootstrap_ripetibile_senza_sovrascrivere_account(anagrafe):
     assert await anagrafe.prepara_demo_gestionale(PASSWORD) == 6
-    prima = await anagrafe.impronta("cliente01")
+    prima = await anagrafe.impronta("MarioRossi")
     assert await anagrafe.prepara_demo_gestionale("una-password-diversa") == 0
-    assert await anagrafe.impronta("cliente01") == prima
+    assert await anagrafe.impronta("MarioRossi") == prima
     assert len({u.cliente_gestionale for u in await anagrafe.elenco()}) == 7
 
 
@@ -220,9 +221,25 @@ async def test_bootstrap_non_associa_un_nome_occupato(anagrafe):
     assert len(await anagrafe.elenco()) == 2  # rollback anche dei primi due demo
 
 
+async def test_bootstrap_rinomina_il_vecchio_account_senza_cambiare_password(anagrafe):
+    await anagrafe.prepara_demo_gestionale(PASSWORD)
+    prima = await anagrafe.impronta("MarioRossi")
+    utente = await anagrafe.utente(prima[0])
+    vecchio = ModificaUtente.model_validate(
+        utente.nel_json() | {"utente": "cliente01", "nome": "Cliente 01", "cognome": "Demo"}
+    )
+    await anagrafe.modifica(utente.id, vecchio, None)
+
+    assert await anagrafe.prepara_demo_gestionale("una-password-diversa") == 0
+    assert await anagrafe.impronta("cliente01") is None
+    assert await anagrafe.impronta("MarioRossi") == prima
+    nuovo = await anagrafe.utente(utente.id)
+    assert (nuovo.nome, nuovo.cognome, nuovo.cliente_gestionale) == ("Mario", "Rossi", "cli-01")
+
+
 async def test_associazione_gestita_da_admin_e_persistente(anagrafe, indirizzo_db):
     await anagrafe.prepara_demo_gestionale(PASSWORD)
-    utente = next(u for u in await anagrafe.elenco() if u.utente == "cliente01")
+    utente = next(u for u in await anagrafe.elenco() if u.utente == "mariorossi")
     dati = ModificaUtente.model_validate(utente.nel_json() | {"utente": "rinominato"})
     nuovo = await anagrafe.modifica(utente.id, dati, None)
     assert nuovo.cliente_gestionale == "cli-01" and nuovo.id == utente.id

@@ -77,6 +77,7 @@ class ChatFrontOffice:
                         yield Evento(
                             "errore",
                             {
+                                "codice": "sessione_cambiata",
                                 "testo": "Sessione aggiornata. Accedi nuovamente."
                                 if lingua == "it"
                                 else "Session changed. Please sign in again."

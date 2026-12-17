@@ -41,7 +41,9 @@ Un cookie del portale clienti, un ruolo nel corpo della richiesta o il mittente 
 non concedono accesso. I JWT restano fra i backend e non vengono consegnati al browser.
 Il login ha un limite ai tentativi; la sessione dura otto ore e si perde al riavvio del processo.
 
-La navigazione **Posta / Clienti** è comune alle due schermate. L'interfaccia usa etichette
+La navigazione **Posta / Clienti / Domande** è comune all'area operatore. Il build Compose copia
+dal portale il marchio, la palette e i font Jakarta, così il tema Velaria è condiviso
+anche quando il back office viene eseguito da solo. L'interfaccia usa etichette
 operative e messaggi di stato impersonali; conteggi e risultati sono nell'elenco, senza
 riquadri introduttivi o istruzioni permanenti. Le informazioni sulle associazioni degli account
 e sul funzionamento del sistema restano nella documentazione.
@@ -50,6 +52,21 @@ La scrivania presenta indicatori compatti a icona per Gestionale, Gemini e Googl
 testuale nel tooltip e nell'etichetta accessibile. Gestionale indica una lettura autenticata
 riuscita; Gemini indica la presenza della chiave configurata; Google indica un account con
 refresh token presente. Le conferme di salvataggio e gli errori rimangono nel flusso operativo.
+
+### Domande della chat
+
+La voce **Domande** apre <http://localhost:8005/domande>. Il registro del portale conserva
+in PostgreSQL la domanda, la lingua, la data e il motivo. Il registro include le **Risposte
+preimpostate** della demo, le richieste **Fuori ambito Velaria**, le domande con **Fonti
+insufficienti**, gli errori del servizio e i flussi senza risposta finale. Le voci con
+fonti insufficienti sono candidate da rivedere per il corpus FAQ. Le risposte generate
+con fonti, le normali richieste di login e le interruzioni volontarie restano escluse.
+
+Il dato è visibile con la sessione operatore. Il back office lo legge dal portale con un
+segreto dedicato. Il registro conserva il testo originale, senza associare account,
+email di profilo, storico o contenuti delle polizze. Per attivarlo in locale eseguire
+`python3 assistente/scripts/collega_chat.py` prima di `python3 backoffice/avvia.py avvia`.
+Le domande già trascorse non sono recuperate. La pubblicazione delle FAQ è separata.
 
 ### Posta per conversazioni e coda automatica
 

@@ -24,6 +24,12 @@
   const audio = $("#audio");
   const pulsantiVoce = document.querySelectorAll("[data-chiama]");
   const bandiere = document.querySelectorAll(".lingua");
+  const pulsanteNuovaChat = pannello.querySelector("[data-nuova-chat]");
+  const pulsanteSchermo = pannello.querySelector("[data-schermo-intero]");
+  const vistaMobile = window.matchMedia("(max-width: 560px)");
+  const titoloSchermo = pulsanteSchermo.title;
+  const sfondoInerte = new Set();
+  let intero = false;
 
   // Lo stesso identificativo per chat e voce: per l'API sono una conversazione sola
   let sessione = (() => {
@@ -41,21 +47,66 @@
 
   // --- Pannello -----------------------------------------------------------------------
 
+  function aggiornaVista() {
+    const modale = !pannello.hidden && (intero || vistaMobile.matches);
+    pannello.classList.toggle("assistente-intero", intero);
+    document.documentElement.classList.toggle("assistente-modale", modale);
+    if (modale) {
+      pannello.setAttribute("aria-modal", "true");
+      for (const elemento of document.body.children) {
+        // Il dialogo di accesso può aprirsi anche dalla chat a tutto schermo.
+        if (elemento instanceof HTMLElement && elemento !== pannello
+            && elemento.tagName !== "DIALOG" && !elemento.inert) {
+          elemento.inert = true;
+          sfondoInerte.add(elemento);
+        }
+      }
+    } else {
+      pannello.removeAttribute("aria-modal");
+      for (const elemento of sfondoInerte) elemento.inert = false;
+      sfondoInerte.clear();
+    }
+    pulsanteSchermo.setAttribute("aria-pressed", String(intero));
+    pulsanteSchermo.title = intero ? pulsanteSchermo.dataset.riduci : titoloSchermo;
+    pulsanteSchermo.querySelector("use").setAttribute("href", intero ? "#i-riduci" : "#i-espandi");
+  }
+
   function apri() {
     pannello.hidden = false;
     lanciatore.setAttribute("aria-expanded", "true");
+    aggiornaVista();
     campo.focus();
   }
 
   function chiudi() {
     pannello.hidden = true;
+    intero = false;
     lanciatore.setAttribute("aria-expanded", "false");
+    aggiornaVista();
     lanciatore.focus();
+  }
+
+  function cambiaSchermo() {
+    const inFondo = messaggi.scrollHeight - messaggi.scrollTop - messaggi.clientHeight < 16;
+    intero = !intero;
+    aggiornaVista();
+    adattaAltezza();
+    if (inFondo) scorri();
   }
 
   lanciatore.addEventListener("click", () => (pannello.hidden ? apri() : chiudi()));
   pannello.querySelector("[data-chiudi]").addEventListener("click", chiudi);
-  pannello.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudi(); });
+  pulsanteSchermo.addEventListener("click", cambiaSchermo);
+  vistaMobile.addEventListener("change", aggiornaVista);
+  pannello.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.isComposing) return;
+    e.preventDefault();
+    if (intero && !vistaMobile.matches) cambiaSchermo();
+    else chiudi();
+  });
+  pannello.addEventListener("click", (e) => {
+    if (pannello.hasAttribute("aria-modal") && e.target.closest('a[href^="#"]')) chiudi();
+  });
   document.querySelectorAll("[data-apri-assistente]").forEach((b) => b.addEventListener("click", apri));
 
   // --- Messaggi -----------------------------------------------------------------------
@@ -207,6 +258,7 @@
 
   function mostraChiamata(attiva) {
     barraChiamata.hidden = !attiva;
+    pulsanteNuovaChat.disabled = attiva;
     document.body.classList.toggle("in-chiamata", attiva);
     pulsantiVoce.forEach((b) => {
       b.setAttribute("aria-pressed", String(attiva));
@@ -313,14 +365,21 @@
     inAttesa = false;
     invia.disabled = false;
     campo.value = "";
+    adattaAltezza();
     stato("");
     sessione = crypto.randomUUID();
     while (messaggi.children.length > 1) messaggi.lastElementChild.remove();
+    messaggi.scrollTop = 0;
     try {
       sessionStorage.removeItem("conversazione-assistente");
       sessionStorage.setItem("sessione-assistente", sessione);
     } catch { /* cronologia solo nella sessione corrente */ }
   }
+
+  pulsanteNuovaChat.addEventListener("click", () => {
+    nuovaConversazione();
+    campo.focus();
+  });
 
   // Una chiamata già in corso resta da ospite: il server legge l'accesso quando la chiamata parte
   document.addEventListener("velaria:accesso", (e) => {

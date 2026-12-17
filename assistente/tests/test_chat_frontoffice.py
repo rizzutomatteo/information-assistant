@@ -11,6 +11,7 @@ from assistente.rag.client import ClientAssistente
 from assistente.server import crea_app
 
 TOKEN = "internal-chat-test-token-123456789012345"
+TOKEN_REGISTRO = "internal-log-test-token-123456789012345"
 
 
 @pytest.fixture
@@ -143,6 +144,76 @@ async def test_ospite_non_interroga_il_gestionale(setup):
     assert "velaria_chat_ospite" in http.cookies
 
 
+async def test_registro_chat_per_esito_e_lettura_protetta(anagrafe):
+    modalita = {"Mancano le fonti": "nessuna_fonte", "Domanda fuori ambito": "fuori_ambito"}
+
+    def upstream(richiesta):
+        domanda = json.loads(richiesta.content)["messaggio"]
+        if domanda == "Servizio non raggiungibile":
+            return httpx.Response(503)
+        if domanda == "Flusso chiuso":
+            return httpx.Response(200, text="event: stato\ndata: {}\n\n")
+        if domanda == "Sessione cambiata":
+            return httpx.Response(
+                200,
+                text='event: errore\ndata: {"codice":"sessione_cambiata","testo":"Accedi"}\n\n',
+            )
+        dati = {
+            "testo": "Risposta di prova",
+            "modalita": modalita.get(domanda, "documenti"),
+            "accesso": domanda == "Devo accedere",
+        }
+        if domanda == "Domanda demo":
+            dati["preimpostata"] = True
+        return httpx.Response(200, text="event: risposta\ndata: " + json.dumps(dati) + "\n\n")
+
+    imp = replace(IMPOSTAZIONI, rag_segreto=TOKEN, chat_log_segreto=TOKEN_REGISTRO)
+    rag = ClientAssistente(
+        "http://rag", client=httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+    )
+    app = crea_app(imp, client=rag, anagrafe=anagrafe)
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="https://portale"
+        ) as http:
+            percorso = "/interno/chat/senza-risposta"
+            for domanda in (
+                "Mancano le fonti",
+                "Risposta ricevuta",
+                "Domanda demo",
+                "Domanda fuori ambito",
+                "Devo accedere",
+                "Sessione cambiata",
+                "Servizio non raggiungibile",
+                "Flusso chiuso",
+            ):
+                turno = await chat(http, domanda)
+                assert '"preimpostata":' not in turno.text
+            assert (await http.get(percorso)).status_code == 401
+            assert (
+                await http.get(percorso, headers={"Authorization": "Bearer " + TOKEN})
+            ).status_code == 401
+            headers = {"Authorization": "Bearer " + TOKEN_REGISTRO}
+            response = await http.get(percorso, headers=headers, params={"limite": 2})
+            assert response.headers["Cache-Control"] == "no-store"
+            pagina = response.json()
+            seconda = await http.get(
+                percorso, headers=headers, params={"prima_di": pagina["prima_di"]}
+            )
+            righe = pagina["domande"] + seconda.json()["domande"]
+            assert [(r["domanda"], r["motivo"]) for r in righe] == [
+                ("Flusso chiuso", "risposta_assente"),
+                ("Servizio non raggiungibile", "errore_servizio"),
+                ("Domanda fuori ambito", "fuori_ambito"),
+                ("Domanda demo", "risposta_preimpostata"),
+                ("Mancano le fonti", "nessuna_fonte"),
+            ]
+            assert set(righe[0]) == {"id", "lingua", "domanda", "motivo", "registrata_il"}
+            assert seconda.json()["prima_di"] is None
+    finally:
+        await rag.chiudi()
+
+
 async def test_contesto_solo_proprietario_senza_dati_esclusi(setup):
     http, requests, turns, _ = setup
     await accedi(http)
@@ -249,7 +320,7 @@ async def test_associazione_rimossa_non_riutilizza_il_vecchio_contesto(setup, an
     http, requests, turns, _ = setup
     await accedi(http)
     await chat(http)
-    user = next(u for u in await anagrafe.elenco() if u.utente == "cliente01")
+    user = next(u for u in await anagrafe.elenco() if u.utente == "mariorossi")
     data = ModificaUtente.model_validate(user.nel_json() | {"cliente_gestionale": None})
     await anagrafe.modifica(user.id, data, None)
     requests.clear()
@@ -290,5 +361,8 @@ def test_configurazione_chat_idempotente_preserva_credenziali(tmp_path, capsys, 
     pvalues = module["leggi"](portal)
     assert values["RAG_INTERNAL_TOKEN"] == pvalues["ASSISTENTE_RAG_TOKEN"]
     assert not existing or values["RAG_INTERNAL_TOKEN"] == token
-    assert values["RAG_INTERNAL_TOKEN"] not in capsys.readouterr().out
+    segreto_registro = pvalues["ASSISTENTE_CHAT_LOG_TOKEN"]
+    assert len(segreto_registro) >= 32 and segreto_registro != values["RAG_INTERNAL_TOKEN"]
+    output = capsys.readouterr().out
+    assert values["RAG_INTERNAL_TOKEN"] not in output and segreto_registro not in output
     assert google.stat().st_mode & 0o777 == 0o600

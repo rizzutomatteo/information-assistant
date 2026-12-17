@@ -7,6 +7,8 @@ import pytest
 from velaria_rag import generation
 from velaria_rag.config import Settings
 
+MODELLI = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
 
 @pytest.fixture(autouse=True)
 def ambiente_pulito(monkeypatch):
@@ -28,8 +30,8 @@ def fonte():
 def test_default_gemini_senza_chiave():
     impostazioni = Settings.from_env()
     assert impostazioni.llm_url == "https://generativelanguage.googleapis.com/v1beta/openai"
-    assert impostazioni.llm_model == "gemini-3.5-flash-lite"
-    assert impostazioni.fallback_model == "gemini-3.1-flash-lite"
+    assert impostazioni.llm_model == MODELLI[0]
+    assert impostazioni.fallback_models == tuple(MODELLI[1:])
     assert impostazioni.llm_key == ""
 
 
@@ -57,9 +59,11 @@ def test_override_del_rag_ha_precedenza(monkeypatch):
 
 def test_fallback_provider_personalizzato(monkeypatch):
     monkeypatch.setenv("RAG_LLM_URL", "https://example.test/v1")
-    assert Settings.from_env().fallback_model == ""
+    assert Settings.from_env().fallback_models == ()
     monkeypatch.setenv("RAG_LLM_FALLBACK_MODEL", "modello-secondario")
-    assert Settings.from_env().fallback_model == "modello-secondario"
+    assert Settings.from_env().fallback_models == ("modello-secondario",)
+    monkeypatch.setenv("RAG_LLM_FALLBACK_MODELS", "secondo, terzo,")
+    assert Settings.from_env().fallback_models == ("secondo", "terzo")
 
 
 @pytest.mark.parametrize("valore", ["CHIAVE_FITTIZIA_DA_SOSTITUIRE", "PLACEHOLDER", ""])
@@ -96,7 +100,7 @@ def test_contratto_http_gemini_e_validazione_fonti(monkeypatch, valida):
         )
         assert richiesta.headers["Authorization"] == "Bearer chiave-unit-test"
         corpo = json.loads(richiesta.content)
-        assert corpo["model"] == "gemini-3.5-flash-lite"
+        assert corpo["model"] == MODELLI[0]
         dati = json.loads(corpo["messages"][1]["content"])
         assert dati["sources"][0]["id"] == "faq-1"
         contenuto = {
@@ -137,17 +141,14 @@ def test_tentativi_limitati_solo_sugli_errori_temporanei(monkeypatch, status):
         "Client",
         lambda **kw: originale(transport=httpx.MockTransport(reply), **kw),
     )
-    monkeypatch.setattr(generation.time, "sleep", lambda delay: None)
     with pytest.raises(httpx.HTTPStatusError):
         generation.completion(Settings(llm_key="test"), "system", {}, generation.Draft)
     assert [json.loads(r.content)["model"] for r in requests] == (
-        ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-        if status in (429, 503)
-        else ["gemini-3.5-flash-lite"]
+        MODELLI if status in (429, 503) else MODELLI[:1]
     )
 
 
-@pytest.mark.parametrize("failure", [503, 429, "timeout"])
+@pytest.mark.parametrize("failure", [503, "timeout", 429])
 def test_risposta_e_citazioni_dal_fallback(monkeypatch, failure):
     originale = httpx.Client
     richieste = []
@@ -175,10 +176,7 @@ def test_risposta_e_citazioni_dal_fallback(monkeypatch, failure):
     risultato = generation.answer(
         Settings(llm_key="test"), "Qual è la franchigia?", [fonte()]
     )
-    assert [richiesta["model"] for richiesta in richieste] == [
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
-    ]
-    assert richieste[0]["messages"] == richieste[1]["messages"]
+    assert [richiesta["model"] for richiesta in richieste] == MODELLI
+    assert all(r["messages"] == richieste[0]["messages"] for r in richieste)
     assert risultato["modalita"] == "generativa"
     assert risultato["citazioni"] == [fonte()["citation"]]

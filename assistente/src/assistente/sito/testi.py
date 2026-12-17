@@ -301,6 +301,9 @@ TESTI: dict[str, Testo] = {
     "assistente": Testo("Assistente", "Assistant"),
     "assistente_nome": Testo("Assistente Velaria", "Velaria Assistant"),
     "assistente_automatico": Testo("Assistente automatico", "Automated assistant"),
+    "nuova_chat": Testo("Nuova chat", "New chat"),
+    "schermo_intero": Testo("Schermo intero", "Full screen"),
+    "riduci_assistente": Testo("Riduci il pannello", "Restore chat size"),
     "chiudi_assistente": Testo("Chiudi l'assistente", "Close the assistant"),
     "conversazione": Testo("Conversazione", "Conversation"),
     "benvenuto": Testo(

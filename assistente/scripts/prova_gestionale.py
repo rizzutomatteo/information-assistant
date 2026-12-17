@@ -39,15 +39,16 @@ def main():
 
     assert chiama("/api/polizze")[0] == 401, "Un visitatore vede polizze senza accesso"
     for numero, cliente in enumerate(dataset["clienti"], start=1):
+        utente = "MarioRossi" if numero == 1 else f"cliente{numero:02d}"
         stato, intestazioni, _ = chiama(
             "/api/accesso/password",
             "POST",
             {
-                "utente": f"cliente{numero:02d}",
+                "utente": utente,
                 "password": password,
             },
         )
-        assert stato == 200, f"Accesso cliente{numero:02d} fallito ({stato})"
+        assert stato == 200, f"Accesso {utente} fallito ({stato})"
         biscotti = SimpleCookie()
         biscotti.load(intestazioni["Set-Cookie"])
         sessione = biscotti["accesso"]
@@ -78,9 +79,7 @@ def main():
         assert "data-nuova-polizza" not in pagina and "data-togli-polizza" not in pagina
         assert chiama("/api/uscita", "POST", cookie=cookie)[0] == 204
         assert chiama("/api/polizze", cookie=cookie)[0] == 401
-        print(
-            f"cliente{numero:02d} → {cliente['id']}: {len(attese)} polizze, isolamento e logout OK"
-        )
+        print(f"{utente} → {cliente['id']}: {len(attese)} polizze, isolamento e logout OK")
 
 
 if __name__ == "__main__":

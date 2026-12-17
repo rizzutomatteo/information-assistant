@@ -21,12 +21,9 @@ class Draft(BaseModel):
 def completion(settings: Settings, system, payload, schema):
     if not settings.llm_key:
         raise RuntimeError("Gemini non configurato")
-    fallback = settings.fallback_model
-    models = (
-        (settings.llm_model, fallback)
-        if fallback and fallback != settings.llm_model
-        else (settings.llm_model,) * 3
-    )
+    models = tuple(dict.fromkeys((settings.llm_model, *settings.fallback_models)))
+    if len(models) == 1:
+        models *= 3
     request = {
         "temperature": 0,
         "response_format": {"type": "json_object"},

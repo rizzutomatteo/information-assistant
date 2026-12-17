@@ -18,6 +18,7 @@ from server import COOKIE, crea_app
 from servizio import Configurazione, ErroreServizio, Servizio
 
 SEGRETO = "chiave-firmata-soltanto-per-i-test-1234567890"
+TOKEN_REGISTRO = "token-registro-soltanto-per-i-test-12345"
 META = {"data_riferimento": "2026-11-24", "versione_dati": "prova"}
 MAIL = {
     "mittente": "cliente@example.test",
@@ -45,6 +46,17 @@ def servizio(tmp_path, monkeypatch):
     richieste = []
 
     def rispondi(richiesta):
+        if richiesta.url.path == "/interno/chat/senza-risposta":
+            assert richiesta.url.host == "portale"
+            assert richiesta.headers["Authorization"] == "Bearer " + TOKEN_REGISTRO
+            assert richiesta.url.params["prima_di"] == "21"
+            return httpx.Response(
+                200,
+                json={
+                    "domande": [{"id": 18, "domanda": "Esempio", "motivo": "nessuna_fonte"}],
+                    "prima_di": None,
+                },
+            )
         if richiesta.url.path == "/retrieval":
             corpo = json.loads(richiesta.content)
             assert corpo["product"] == "Velaria Auto" and corpo["edition"] == "07/2025"
@@ -160,6 +172,8 @@ def servizio(tmp_path, monkeypatch):
         password="password-operatore",
         dati=tmp_path / "dati",
         rag_url="http://rag",
+        portale_url="http://portale",
+        chat_log_segreto=TOKEN_REGISTRO,
     )
     servizio = Servizio(config, httpx.Client(transport=httpx.MockTransport(rispondi)))
     servizio.richieste = richieste
@@ -183,6 +197,18 @@ def accedi(client):
     r = client.post("/api/accesso", json={"utente": "operatore", "password": "password-operatore"})
     assert r.status_code == 204
     assert "HttpOnly" in r.headers["set-cookie"] and "Secure" in r.headers["set-cookie"]
+
+
+def test_registro_chat_accessibile_solo_all_operatore(client):
+    url = "/api/chat/senza-risposta?prima_di=21"
+    assert client.get(url).status_code == 401
+    assert client.get("/domande").status_code == 200
+    accedi(client)
+    risposta = client.get(url)
+    assert risposta.status_code == 200 and risposta.headers["Cache-Control"] == "no-store"
+    assert risposta.json()["domande"][0]["domanda"] == "Esempio"
+    assert client.post("/api/uscita").status_code == 204
+    assert client.get(url).status_code == 401
 
 
 def test_login_isolamento_logout_e_abilitazione(client, servizio):

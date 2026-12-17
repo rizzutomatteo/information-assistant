@@ -10,10 +10,11 @@ Mette insieme le parti, ognuna con le sue rotte:
     GET /salute   chiamate in corso e massimo
 """
 
+import hmac
 import sys
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import RedirectResponse
 from loguru import logger
 
@@ -44,6 +45,7 @@ def crea_app(
     """precarica: se caricare i modelli della voce all'avvio (i test non li caricano).
     anagrafe: già aperta, per i test; altrimenti si apre all'avvio con ASSISTENTE_DATABASE."""
     imp = imp or Impostazioni.da_ambiente()
+    registro_chat = len(imp.chat_log_segreto.encode()) >= 32
     client = client or ClientAssistente(imp.url_api)
     anagrafe = anagrafe or Anagrafe(imp.database)
     sessioni = Sessioni(anagrafe)
@@ -93,12 +95,29 @@ def crea_app(
             frontoffice=ChatFrontOffice(sessioni, gestionale, client, imp.rag_segreto)
             if imp.rag_segreto
             else None,
+            registro_chat=registro_chat,
         )
     )
     app.include_router(router_accesso(sessioni, google, gestionale))
     app.include_router(router_amministrazione(amministrazione, anagrafe))
     if voce:
         app.include_router(voce.router)
+
+    if registro_chat:
+
+        @app.get("/interno/chat/senza-risposta", include_in_schema=False)
+        async def log_chat(
+            risposta: Response,
+            authorization: str = Header(default=""),
+            limite: int = Query(default=30, ge=1, le=100),
+            prima_di: int | None = Query(default=None, ge=1, le=2**63 - 1),
+        ):
+            if not hmac.compare_digest(
+                authorization.encode(), ("Bearer " + imp.chat_log_segreto).encode()
+            ):
+                raise HTTPException(401, "Accesso al registro non autorizzato.")
+            risposta.headers["Cache-Control"] = "no-store"
+            return await anagrafe.chat_senza_risposta(limite, prima_di)
 
     if imp.backoffice_url:
 

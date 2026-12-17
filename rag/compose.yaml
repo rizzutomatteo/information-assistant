@@ -13,7 +13,8 @@ x-runtime: &runtime
     RAG_OLLAMA_URL: http://modelli:11434
     RAG_EMBEDDING_MODEL: qwen3-embedding:0.6b
     RAG_LLM_URL: ${RAG_LLM_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
-    RAG_LLM_MODEL: ${RAG_LLM_MODEL:-${GEMINI_MODELLO:-gemini-3.5-flash-lite}}
+    RAG_LLM_MODEL: ${RAG_LLM_MODEL:-}
+    RAG_LLM_FALLBACK_MODELS: ${RAG_LLM_FALLBACK_MODELS:-}
     RAG_LLM_FALLBACK_MODEL: ${RAG_LLM_FALLBACK_MODEL:-}
     RAG_LLM_KEY: ${RAG_LLM_KEY:-${GEMINI_API_KEY:-}}
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}

@@ -1,4 +1,4 @@
-"""Configura il collegamento Docker sito/RAG senza stampare o ruotare le credenziali."""
+"""Configura il collegamento Docker della chat e del registro operatore."""
 
 import os
 import secrets
@@ -37,10 +37,17 @@ def main():
         token = secrets.token_hex(32)
     if len(token) < 32:
         raise SystemExit("RAG_INTERNAL_TOKEN esistente troppo breve: correggere il file locale.")
+    token_registro = leggi(portal).get("ASSISTENTE_CHAT_LOG_TOKEN") or secrets.token_urlsafe(32)
+    if len(token_registro) < 32:
+        raise SystemExit("ASSISTENTE_CHAT_LOG_TOKEN troppo breve: correggere il file locale.")
     aggiorna(google, {"RAG_INTERNAL_TOKEN": token})
     aggiorna(
         portal,
-        {"ASSISTENTE_RAG_TOKEN": token, "ASSISTENTE_API_URL": "http://velaria-rag-api-1:8001"},
+        {
+            "ASSISTENTE_RAG_TOKEN": token,
+            "ASSISTENTE_API_URL": "http://velaria-rag-api-1:8001",
+            "ASSISTENTE_CHAT_LOG_TOKEN": token_registro,
+        },
     )
     print("Collegamento chat configurato. Credenziali esistenti conservate; token non mostrato.")
 

@@ -61,6 +61,7 @@ class Impostazioni:
     # L'API dell'assistente, il RAG (la stessa per chat e voce), e dove ascolta questo server
     url_api: str = "http://127.0.0.1:8001"
     rag_segreto: str = ""
+    chat_log_segreto: str = ""
     host: str = "127.0.0.1"
     porta: int = 8002
     # Il client OAuth di Google per «Accedi con Google» (accesso/google.py); vuoti: niente Google
@@ -146,6 +147,7 @@ class Impostazioni:
         return cls(
             url_api=os.environ.get("ASSISTENTE_API_URL", base.url_api).rstrip("/"),
             rag_segreto=os.environ.get("ASSISTENTE_RAG_TOKEN", ""),
+            chat_log_segreto=os.environ.get("ASSISTENTE_CHAT_LOG_TOKEN", ""),
             host=os.environ.get("ASSISTENTE_HOST", base.host),
             porta=_intero("ASSISTENTE_PORTA", base.porta),
             chiamate_max=_intero("VOCE_CHIAMATE_MAX", base.chiamate_max),

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Velaria · Domande della chat</title>
+  <meta name="theme-color" content="#0b1f3a">
+  <link rel="icon" href="/tema/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/tema/font/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/tema/tema.css">
+  <link rel="stylesheet" href="/statico/operatore.css">
+  <script src="/statico/domande.js" defer></script>
+</head>
+<body>
+  <a class="salta" href="#contenuto">Vai al contenuto</a>
+  <header class="testata">
+    <div class="testata-riga contenitore">
+      <a class="marchio" href="/" aria-label="Velaria, area operatore">
+        <img src="/tema/logo.svg" width="36" height="36" alt="">
+        <span><strong>velaria</strong><small>Area operatore</small></span>
+      </a>
+      <nav class="navigazione" aria-label="Area operatore">
+        <a href="/">Posta</a>
+        <a href="/gestionale">Clienti</a>
+        <a href="/domande" aria-current="page">Domande</a>
+      </nav>
+    </div>
+  </header>
+  <main id="contenuto" class="contenitore registro-domande">
+    <p id="errore" class="errore" role="alert" hidden></p>
+    <section id="accesso" class="pannello">
+      <h1>Accesso operatore</h1>
+      <form id="login">
+        <label>Utente<input name="utente" autocomplete="username" maxlength="80" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="200" required></label>
+        <button>Accedi</button>
+      </form>
+    </section>
+    <div id="lavoro" hidden>
+      <div class="barra">
+        <h1 id="titolo-domande">Domande della chat</h1>
+        <button id="aggiorna" class="secondario" type="button">Aggiorna</button>
+        <button id="esci" class="secondario" type="button">Esci</button>
+      </div>
+      <section class="pannello" aria-labelledby="titolo-domande">
+        <ul id="elenco" class="domande"></ul>
+        <p id="vuoto" class="vuoto" hidden>Nessuna domanda registrata.</p>
+        <div class="paginazione">
+          <span id="stato" class="nota" role="status"></span>
+          <button id="altre" class="secondario" type="button" hidden>Carica altre</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

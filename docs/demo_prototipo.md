@@ -16,7 +16,7 @@ un nuovo identificativo, per esempio `DEMO-B-03`, senza riutilizzare i vecchi th
   partecipanti alla prova.
 - Nel gestionale associare A a `cli-01`, annotando privatamente l'email precedente se deve
   essere ripristinata. Verificare che B non sia presente fra i clienti.
-- Preparare gli accessi demo `cliente01`, `cliente02` e quello operatore. Il portale e il
+- Preparare gli accessi demo `MarioRossi`, `cliente02` e quello operatore. Il portale e il
   back office usano sessioni distinte: aprirli in profili browser diversi semplifica la demo.
 - I dati assicurativi iniziali hanno data di riferimento **24 novembre 2026**. Stati e scadenze
   restano quelli della fotografia demo; le nuove aperture e gli appuntamenti hanno le proprie date.
@@ -31,9 +31,25 @@ La chat operatore resta un passaggio successivo. Prima della presentazione esegu
 
 ## 1. Accesso cliente e separazione dei dati
 
+Per la presentazione in inglese, selezionare **English** nel portale e usare questa sequenza:
+
+1. **Who is the Italian Prime minister?** La chat rimanda al perimetro assicurativo.
+2. **Compare your policies with those from other insurance companies.** Spiega quali
+   aspetti delle polizze Velaria può descrivere e quali dati servirebbero per un confronto.
+3. **What kind of insurance policies do you offer for vehicles?** Elenca auto, moto,
+   furgoni e altre categorie e apre come fonte i documenti sulle polizze veicoli.
+4. **Is a tow truck included in my policy?** Da ospite chiede l'accesso.
+5. Accedere come **`MarioRossi`** e ripetere **Is a tow truck included in my policy?**.
+   La polizza `VA-2025-001101` non elenca l'Assistenza Stradale. La risposta cita
+   la polizza letta dal gestionale e la FAQ pubblica.
+
+Queste frasi hanno regole dedicate nel backend del front office. Il caso del carro attrezzi
+legge le garanzie della sessione corrente. Per mostrare il percorso Gemini, aggiungere una
+domanda diversa, per esempio **What is my annual premium?**.
+
 **Obiettivo:** dimostrare il collegamento tra account del sito e polizze del gestionale.
 
-1. Entrare nel portale come `cliente01` e aprire **I miei prodotti**.
+1. Entrare nel portale come `MarioRossi` e aprire **I miei prodotti**.
 2. Mostrare la polizza `VA-2025-001101`, Velaria Auto, e i relativi dettagli.
 3. Uscire e accedere come `cliente02`.
 4. Mostrare le tre polizze: Auto `VA-2026-002201`, Moto `VM-2026-002202`,
@@ -41,11 +57,11 @@ La chat operatore resta un passaggio successivo. Prima della presentazione esegu
 5. Aprire il gestionale con l'accesso operatore e cercare entrambi i clienti.
 
 Per mostrare anche la chat, da ospite chiedere «Mostra le mie polizze»: deve richiedere
-l'accesso. Come `cliente01`, chiedere «Qual è il premio annuo della mia polizza?» e poi
+l'accesso. Come `MarioRossi`, chiedere «Qual è il premio annuo della mia polizza?» e poi
 «E quando scade?»: deve usare il gestionale e mantenere il riferimento. Chiedere quindi
 la polizza `VA-2026-002201` del cliente `cli-02`: l'accesso deve essere rifiutato.
 Da ospite, una domanda come «Che cos'è la franchigia?» deve consultare le fonti pubbliche.
-Per mostrare una domanda mista, come `cliente01` chiedere «Secondo i documenti della mia
+Per mostrare una domanda mista, come `MarioRossi` chiedere «Secondo i documenti della mia
 polizza Auto, quali condizioni si applicano ai cristalli?»: controllare che le citazioni
 comprendano sia il gestionale sia un documento dell'edizione **07/2025**.
 

@@ -332,6 +332,28 @@ CREATE TABLE IF NOT EXISTS polizze (
 CREATE INDEX IF NOT EXISTS polizze_utente ON polizze (utente_id);
 ALTER TABLE utenti ADD COLUMN IF NOT EXISTS cliente_gestionale TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS utenti_cliente_gestionale ON utenti (cliente_gestionale);
+CREATE TABLE IF NOT EXISTS chat_senza_risposta (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    domanda TEXT NOT NULL CHECK (char_length(domanda) BETWEEN 1 AND 1000),
+    lingua TEXT NOT NULL CHECK (lingua IN ('it', 'en')),
+    motivo TEXT NOT NULL,
+    registrata_il TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'chat_senza_risposta'::regclass
+            AND conname = 'chat_senza_risposta_motivo_v2_check'
+    ) THEN
+        ALTER TABLE chat_senza_risposta
+            DROP CONSTRAINT IF EXISTS chat_senza_risposta_motivo_check,
+            ADD CONSTRAINT chat_senza_risposta_motivo_v2_check CHECK (motivo IN (
+                'nessuna_fonte', 'gestionale_non_disponibile', 'errore_servizio', 'risposta_assente',
+                'risposta_preimpostata', 'fuori_ambito'
+            ));
+    END IF;
+END $$;
 """
 # Il numero del blocco che tiene una sola copia del sito alla volta a preparare le tabelle
 BLOCCO_TABELLE = 20261125
@@ -393,6 +415,26 @@ class Anagrafe:
         if self._pool:
             await self._pool.close()
 
+    async def registra_chat_senza_risposta(self, domanda: str, lingua: str, motivo: str):
+        async with self._pool.connection(timeout=2) as c:
+            await c.execute(
+                "INSERT INTO chat_senza_risposta (domanda, lingua, motivo) VALUES (%s, %s, %s)",
+                (domanda, lingua, motivo),
+            )
+
+    async def chat_senza_risposta(self, limite: int, prima_di: int | None):
+        async with self._pool.connection(timeout=2) as c:
+            cursore = await c.execute(
+                "SELECT id, domanda, lingua, motivo, registrata_il FROM chat_senza_risposta "
+                "WHERE (%s::bigint IS NULL OR id < %s) ORDER BY id DESC LIMIT %s",
+                (prima_di, prima_di, limite + 1),
+            )
+            righe = await cursore.fetchall()
+        return {
+            "domande": righe[:limite],
+            "prima_di": righe[limite - 1]["id"] if len(righe) > limite else None,
+        }
+
     async def utente(self, id_utente: int) -> Utente | None:
         async with self._pool.connection() as c:
             return await self._uno(c, "id = %s", id_utente)
@@ -449,31 +491,44 @@ class Anagrafe:
             return await self._polizza(c, id_utente, polizza)
 
     async def prepara_demo_gestionale(self, password: str) -> int:
-        """Solo CLI locale: crea sei account associati, senza sovrascrivere account esistenti.
+        """Solo CLI locale: prepara i sei accessi associati al gestionale.
 
-        Un nome occupato con un'altra associazione ferma l'intera transazione. Ripetere il
-        comando non cambia password, dati o sessioni degli account già preparati.
+        Migra il solo account demo cliente01 associato a cli-01. Un nome occupato con
+        un'altra associazione ferma la transazione. Password e sessioni sono conservate.
         """
         impronta = await asyncio.to_thread(impronta_password, password)
         creati = 0
         async with self._pool.connection() as c:
             await c.execute("SELECT pg_advisory_xact_lock(%s)", (BLOCCO_TABELLE,))
             for numero in range(1, 7):
-                nome, cliente = f"cliente{numero:02d}", f"cli-{numero:02d}"
-                vecchio = await self._uno(c, "utente = %s", nome)
+                cliente = f"cli-{numero:02d}"
+                utente, nome, cognome = (
+                    ("mariorossi", "Mario", "Rossi")
+                    if numero == 1
+                    else (f"cliente{numero:02d}", f"Cliente {numero:02d}", "Demo")
+                )
+                vecchio = await self._uno(c, "utente = %s", utente)
                 if vecchio:
                     if vecchio.cliente_gestionale != cliente:
-                        raise Conflitto("utente", f"{nome}: account già presente, non associato")
+                        raise Conflitto("utente", f"{utente}: account già presente, non associato")
                     continue
+                if numero == 1:
+                    rinominato = await c.execute(
+                        "UPDATE utenti SET utente = %s, nome = %s, cognome = %s "
+                        "WHERE utente = 'cliente01' AND cliente_gestionale = %s",
+                        (utente, nome, cognome, cliente),
+                    )
+                    if rinominato.rowcount:
+                        continue
                 await self._libero(c, "cliente_gestionale", cliente, None)
                 await self._nuovo(
                     c,
-                    nome,
+                    utente,
                     "",
                     impronta,
                     await self._pin_libero(c),
-                    f"Cliente {numero:02d}",
-                    "Demo",
+                    nome,
+                    cognome,
                     [],
                     SENZA_DATI,
                     cliente_gestionale=cliente,

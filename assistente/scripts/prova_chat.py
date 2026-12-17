@@ -33,9 +33,8 @@ def main():
 
     def login(number):
         nonlocal cookie
-        headers, _ = call(
-            "/api/accesso/password", {"utente": f"cliente{number:02d}", "password": password}
-        )
+        user = "MarioRossi" if number == 1 else f"cliente{number:02d}"
+        headers, _ = call("/api/accesso/password", {"utente": user, "password": password})
         values = SimpleCookie()
         values.load(headers["Set-Cookie"])
         cookie = "accesso=" + values["accesso"].value

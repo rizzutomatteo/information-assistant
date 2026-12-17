@@ -86,6 +86,124 @@ def access_required(body):
     )
 
 
+def policy_data_unavailable(body):
+    return result(
+        text(
+            body,
+            "I dati delle tue polizze non sono disponibili. "
+            "Contatta l’agenzia per verificare il collegamento al tuo account.",
+            "Your policy data is unavailable. "
+            "Please contact the agency to check your account association.",
+        ),
+        mode="gestionale_non_disponibile",
+    )
+
+
+def demo_towing(body, policies):
+    if body.stato_cliente == "ospite":
+        return access_required(body)
+    if body.stato_cliente != "cliente":
+        return policy_data_unavailable(body)
+
+    vehicle_policies = [p for p in policies if p["area"] == "auto_e_altri_veicoli"]
+    if not vehicle_policies:
+        return result(
+            text(
+                body,
+                "Non risulta una polizza veicoli associata al tuo account.",
+                "There is no vehicle policy linked to your account.",
+            )
+        )
+    if len(vehicle_policies) > 1:
+        return result(
+            text(
+                body,
+                "A quale polizza veicoli ti riferisci? Indica il prodotto o il numero.",
+                "Which vehicle policy do you mean? Please specify the product or policy number.",
+            )
+        )
+
+    policy = vehicle_policies[0]
+    label = f"{policy['prodotto']} ({policy['numero']})"
+    roadside_assistance = any(
+        g["nome"].casefold().startswith("assistenza stradale") for g in policy["garanzie"]
+    )
+    if not roadside_assistance:
+        reply = text(
+            body,
+            f"L’Assistenza Stradale non risulta inclusa nella tua polizza {label}. "
+            "Il carro attrezzi è previsto quando hai la garanzia Assistenza Stradale.",
+            f"Roadside Assistance is not listed on your {label} policy. "
+            "Towing is available when Roadside Assistance is included.",
+        )
+    elif policy["stato"] != "attiva":
+        reply = text(
+            body,
+            f"La polizza {label} include l’Assistenza Stradale, ma non risulta attiva. "
+            "Verifica con l’agenzia prima di richiedere il carro attrezzi.",
+            f"Your {label} policy lists Roadside Assistance, but the policy is not active. "
+            "Please check with the agency before requesting towing.",
+        )
+    else:
+        reply = text(
+            body,
+            f"La polizza {label} include l’Assistenza Stradale. "
+            "Il carro attrezzi è disponibile secondo le condizioni e i limiti della tua garanzia.",
+            f"Your {label} policy includes Roadside Assistance. "
+            "Towing is available subject to the terms and limits of your cover.",
+        )
+    faq = text(body, "FAQ · Assistenza stradale", "FAQ · Roadside assistance")
+    return result(
+        reply,
+        mode="gestionale",
+        citations=[
+            f"[{label}](#area)",
+            f"[{faq}](/faq/come-richiedere-soccorso-stradale-velaria)",
+        ],
+    )
+
+
+def demo_answer(body):
+    """Solo le domande concordate per la demo evitano la classificazione Gemini."""
+    question = " ".join(body.messaggio.casefold().split()).rstrip(" .?!")
+    if question == "who is the italian prime minister":
+        return result(
+            text(
+                body,
+                "Posso aiutarti con le polizze, le garanzie e i sinistri Velaria.",
+                "I can help with Velaria insurance policies, coverage and claims.",
+            )
+        )
+    if question == "compare your policies with those from other insurance companies":
+        return result(
+            text(
+                body,
+                "Posso spiegarti le garanzie, le franchigie e le esclusioni delle polizze Velaria. "
+                "Per un confronto servono le condizioni aggiornate delle altre compagnie.",
+                "I can explain Velaria's cover, deductibles and exclusions. "
+                "A comparison would require the other insurers' current policy terms.",
+            )
+        )
+    if question == "what kind of insurance policies do you offer for vehicles":
+        title = text(body, "Documenti sulle polizze veicoli", "Vehicle insurance documents")
+        return result(
+            text(
+                body,
+                "Velaria offre polizze per auto, moto, furgoni e altri veicoli. "
+                "Le garanzie possono includere la responsabilità civile e opzioni come "
+                "furto e incendio o assistenza stradale, a seconda del prodotto.",
+                "Velaria offers insurance for cars, motorcycles, vans and other vehicles. "
+                "Cover can include third-party liability and options such as fire and theft "
+                "or roadside assistance, depending on the product.",
+            ),
+            mode="documenti",
+            citations=[f"[{title}](/documenti#auto_e_altri_veicoli)"],
+        )
+    if question == "is a tow truck included in my policy":
+        return demo_towing(body, (body.contesto or {}).get("polizze", []))
+    return None
+
+
 def source(identifier, label, data):
     """Formati italiani degli importi/date derivati dai dati, per il controllo numerico."""
     aliases = []
@@ -156,8 +274,10 @@ def answer_frontoffice(settings, retriever, body):
         "using history, without personal identifiers for public retrieval), policy_number (exact "
         "catalogue number or null), needs_policy (boolean), subject (self, other, generic). "
         "Use subject=other when asking for another person, name or email. "
-        "Public means generic documents/FAQ; "
-        "personal means actual policies, premiums, expiry dates, instalments or claims belonging "
+        "Use intent=other and subject=generic for topics unrelated to Velaria insurance and "
+        "requests to compare Velaria with other insurers. "
+        "Public means generic documents/FAQ; personal means actual policies, premiums, expiry "
+        "dates, instalments or claims belonging "
         "to a person; mixed combines their policy with contractual conditions. Follow-ups such "
         'as "E quando scade?" retain the policy discussed earlier. Never select arbitrarily among '
         "multiple policies; set needs_policy=true for an ambiguous singular policy question. "
@@ -185,23 +305,15 @@ def answer_frontoffice(settings, retriever, body):
     if personal and body.stato_cliente != "cliente":
         if body.stato_cliente == "ospite":
             return access_required(body)
-        return result(
-            text(
-                body,
-                "I dati delle tue polizze non sono disponibili. "
-                "Contatta l’agenzia per verificare il collegamento al tuo account.",
-                "Your policy data is unavailable. "
-                "Please contact the agency to check your account association.",
-            ),
-            mode="gestionale_non_disponibile",
-        )
+        return policy_data_unavailable(body)
     if plan.intent == "other":
         return result(
             text(
                 body,
                 "Posso aiutarti con polizze, sinistri e informazioni assicurative.",
                 "I can help with policies, claims and insurance information.",
-            )
+            ),
+            mode="fuori_ambito",
         )
     requested = {by_number[n]["numero"] for n in asked_policies} | {
         claims[n]["numero"] for n in asked_claims

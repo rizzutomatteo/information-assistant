@@ -5,6 +5,8 @@ x-runtime: &runtime
   build:
     context: .
     target: runtime
+    additional_contexts:
+      tema_velaria: ../assistente/src/assistente/sito/statico
   init: true
   user: "${VELARIA_LOCAL_UID:-10004}:${VELARIA_LOCAL_GID:-10004}"
   read_only: true
@@ -22,6 +24,8 @@ x-environment: &environment
   BACKOFFICE_USER: ${BACKOFFICE_USER:-operatore}
   BACKOFFICE_PASSWORD: ${BACKOFFICE_PASSWORD:-VelariaOperatore2026!}
   BACKOFFICE_RAG_URL: ${BACKOFFICE_RAG_URL:-http://velaria-rag-api-1:8001}
+  BACKOFFICE_PORTALE_URL: ${BACKOFFICE_PORTALE_URL:-http://velaria-portale-sito-1:8002}
+  ASSISTENTE_CHAT_LOG_TOKEN: ${ASSISTENTE_CHAT_LOG_TOKEN:-}
   BACKOFFICE_AUTOMAZIONE_POSTA: ${BACKOFFICE_AUTOMAZIONE_POSTA:-true}
   BACKOFFICE_INTERVALLO_POSTA: ${BACKOFFICE_INTERVALLO_POSTA:-60}
 
@@ -57,6 +61,8 @@ services:
     build:
       context: .
       target: test
+      additional_contexts:
+        tema_velaria: ../assistente/src/assistente/sito/statico
     profiles: [test]
     environment:
       VELARIA_SEGRETI: /tmp/segreti-test

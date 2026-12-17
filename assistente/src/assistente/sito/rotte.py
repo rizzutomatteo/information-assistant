@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
+from psycopg import Error as ErrorePostgres
 from pydantic import BaseModel, ConfigDict, Field
 
 from assistente.accesso.amministrazione import ESEMPIO, Amministrazione
@@ -98,6 +99,7 @@ def router_sito(
     voce_attiva: bool = True,
     backoffice_url: str = "",
     frontoffice: ChatFrontOffice | None = None,
+    registro_chat: bool = False,
 ) -> APIRouter:
     """google: il client ID per «Accedi con Google» (vuoto: niente Google); registra: se la voce
     delle chiamate si registra per le prove (la pagina lo dice)."""
@@ -195,11 +197,25 @@ def router_sito(
         sessione = domanda.sessione or str(uuid.uuid4())
         token = sessioni.token(richiesta)
         lingua = domanda.lingua
+        registrata = False
+
+        async def registra(motivo: str):
+            nonlocal registrata
+            if not registro_chat or registrata:
+                return
+            registrata = True
+            try:
+                async with asyncio.timeout(2):
+                    await anagrafe.registra_chat_senza_risposta(domanda.messaggio, lingua, motivo)
+            except (ErrorePostgres, TimeoutError) as errore:
+                logger.warning("Registro chat: {}", type(errore).__name__)
+
         preparata = None
         if frontoffice:
             try:
                 preparata = await frontoffice.prepara(richiesta, sessione)
             except ErroreAPI:
+                await registra("errore_servizio")
                 raise HTTPException(503, "Chat temporaneamente non disponibile") from None
 
         def alla_pagina(tipo: str, dati: dict) -> str:
@@ -207,6 +223,7 @@ def router_sito(
 
         async def eventi():
             yield alla_pagina("utente", {"testo": domanda.messaggio})
+            conclusa = False
             try:
                 flusso = (
                     frontoffice.eventi(preparata, domanda.messaggio, lingua)
@@ -214,11 +231,34 @@ def router_sito(
                     else client.turno(domanda.messaggio, sessione, token, "chat", lingua)
                 )
                 async for evento in flusso:
-                    yield alla_pagina(evento.tipo, evento.dati)
-            except ErroreAPI as e:
-                # Nel log il motivo, mai il testo dell'utente (può contenere dati personali)
-                logger.warning(f"Chat: {e}")
-                yield alla_pagina("errore", {"testo": testo("non_risponde", lingua)})
+                    dati = evento.dati.copy()
+                    preimpostata = dati.pop("preimpostata", False) is True
+                    html = alla_pagina(evento.tipo, dati)
+                    if not conclusa and evento.tipo == "risposta":
+                        modalita = dati.get("modalita")
+                        if preimpostata:
+                            await registra("risposta_preimpostata")
+                        elif modalita in (
+                            "nessuna_fonte", "gestionale_non_disponibile", "fuori_ambito"
+                        ):
+                            await registra(modalita)
+                        elif not (dati.get("testo") or "").strip():
+                            await registra("risposta_assente")
+                        conclusa = True
+                    elif not conclusa and evento.tipo == "errore":
+                        if evento.dati.get("codice") != "sessione_cambiata":
+                            await registra("errore_servizio")
+                        conclusa = True
+                    yield html
+            except Exception as errore:
+                logger.warning("Chat: {}", type(errore).__name__)
+                if not conclusa:
+                    await registra("errore_servizio")
+                    yield alla_pagina("errore", {"testo": testo("non_risponde", lingua)})
+            else:
+                if not conclusa:
+                    await registra("risposta_assente")
+                    yield alla_pagina("errore", {"testo": testo("non_risponde", lingua)})
 
         response = StreamingResponse(
             eventi(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}

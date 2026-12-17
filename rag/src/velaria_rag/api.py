@@ -13,11 +13,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
-from .frontoffice import FrontTurn, answer_frontoffice
+from .frontoffice import FrontTurn, answer_frontoffice, demo_answer
 from .generation import answer
 from .retrieval import Filters, Retriever
 
 log = logging.getLogger(__name__)
+DEMO_REPLY_DELAY = 1.2
 GREETING = re.compile(r"\W*(ciao|salve|buongiorno|buonasera|hi|hello|hey)\W*", re.I)
 OPERATOR = re.compile(r"\b(?:operatore|operator|human agent)\b", re.I)
 PERSONAL = re.compile(
@@ -217,8 +218,15 @@ def create_app(settings=None, retriever=None):
                 },
             )
             try:
-                async with semaphore:
-                    result = await asyncio.to_thread(answer_frontoffice, settings, retriever, body)
+                result = demo_answer(body)
+                if result is not None:
+                    result["preimpostata"] = True
+                    await asyncio.sleep(DEMO_REPLY_DELAY)
+                else:
+                    async with semaphore:
+                        result = await asyncio.to_thread(
+                            answer_frontoffice, settings, retriever, body
+                        )
                 yield sse("risposta", result)
             except Exception as error:
                 log.warning("Chat front office: %s", type(error).__name__)
